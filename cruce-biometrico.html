@@ -268,6 +268,18 @@
   .equipo strong { display: block; font-size: 14px; margin-bottom: 2px; }
   .equipo .sub { color: var(--ink-faint); font-size: 12px; }
   .equipo.alerta { border-color: var(--warn); background: var(--warn-soft); }
+  button.equipo { font: inherit; text-align: left; color: inherit; cursor: pointer; width: 100%; }
+  button.equipo:hover { border-color: var(--accent); }
+  button.equipo.abierto { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft-line); }
+  .equipo .ver { display: block; margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--accent); }
+  .panel-equipo-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .panel-equipo-cab h3 { margin: 0; font-size: 16px; }
+  .en-equipo { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; margin: 1px 3px 1px 0; white-space: nowrap; }
+  .en-equipo.si { background: var(--accent-soft); color: var(--accent); }
+  .en-equipo.no { background: transparent; color: var(--ink-faint); border: 1px dashed var(--line-strong); text-decoration: line-through; }
+  .resumen-equipos { font-size: 12px; color: var(--ink-soft); }
+  .resumen-equipos.falta { color: var(--warn); font-weight: 600; }
+  .tabla-equipo { min-width: 760px; }
   .banner-cruce { border-radius: 10px; padding: 12px 14px; font-size: 14px; font-weight: 600; margin: 0; }
   .banner-cruce.mal { background: var(--critical-soft); color: var(--critical); border: 1px solid var(--critical); }
   .banner-cruce.bien { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-soft-line); }
@@ -381,6 +393,38 @@
     <div class="equipos-estado" id="equipos-estado"><span style="color:var(--ink-faint)">Consultando…</span></div>
   </section>
 
+  <section class="card" id="sec-equipo" hidden>
+    <div class="panel-equipo-cab">
+      <h3 id="equipo-titulo"></h3>
+      <button type="button" class="clear-btn" id="btn-cerrar-equipo">Cerrar</button>
+    </div>
+    <div class="filters">
+      <div class="field grow">
+        <label for="eq-texto">Cédula o nombre</label>
+        <input type="text" id="eq-texto" placeholder="Buscar en este equipo…" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="eq-filtro">Registro en los equipos</label>
+        <select id="eq-filtro">
+          <option value="">Todos</option>
+          <option value="todos">Están en los 3 equipos</option>
+          <option value="faltan">Falta en algún equipo</option>
+        </select>
+      </div>
+      <button type="button" class="clear-btn" id="btn-excel-equipo">Descargar Excel</button>
+      <span class="result-count" id="eq-count"></span>
+    </div>
+    <p class="form-msg" id="eq-msg" style="margin-top:8px"></p>
+    <div class="table-scroll" style="margin-top:8px">
+      <table class="tabla-cruce tabla-equipo" data-principales="Nombre,Registrado en">
+        <thead><tr>
+          <th>Cédula</th><th>Nombre</th><th>Área</th><th>Situación</th><th>Rostro</th><th>Huella</th><th>Tarjeta</th><th>Registrado en</th>
+        </tr></thead>
+        <tbody id="eq-tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
   <p class="banner-cruce" id="banner-cruce" hidden></p>
 
   <section class="card" id="sec-cruce">
@@ -463,7 +507,10 @@ AUTH_READY.then(async function () {
   let filas = [];
   let grupo = "NO_REGISTRADO";
 
+  let equipoAbierto = null;
+  let estadoEquipos = [];
   function pintarEquipos(estado) {
+    estadoEquipos = estado || [];
     const porSede = {};
     (estado || []).forEach((e) => { porSede[e.sede] = e; });
     $("equipos-estado").innerHTML = EQUIPOS.map((s) => {
@@ -471,8 +518,9 @@ AUTH_READY.then(async function () {
       if (!e) return `<div class="equipo alerta"><strong>${esc(s)}</strong><span class="sub">Sin datos todavía: la sincronización aún no ha leído este equipo.</span></div>`;
       const horas = (Date.now() - new Date(e.actualizado_en).getTime()) / 3600000;
       const viejo = horas > 24;
-      return `<div class="equipo${viejo ? " alerta" : ""}"><strong>${esc(s)} · ${e.usuarios.toLocaleString("es-CO")} personas</strong>` +
-        `<span class="sub">Leído ${fmtCuando(e.actualizado_en)}${viejo ? " · hace más de un día, revisar la sincronización" : ""}</span></div>`;
+      return `<button type="button" class="equipo${viejo ? " alerta" : ""}${s === equipoAbierto ? " abierto" : ""}" data-sede="${esc(s)}"><strong>${esc(s)} · ${e.usuarios.toLocaleString("es-CO")} personas</strong>` +
+        `<span class="sub">Leído ${fmtCuando(e.actualizado_en)}${viejo ? " · hace más de un día, revisar la sincronización" : ""}</span>` +
+        `<span class="ver">${s === equipoAbierto ? "Ocultar personas ▴" : "Ver personas ▾"}</span></button>`;
     }).join("");
   }
 
@@ -542,6 +590,128 @@ AUTH_READY.then(async function () {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Cruce biométrico");
     XLSX.writeFile(wb, `cruce_biometrico_${GRUPOS[grupo].etiqueta.split(" ")[0].toLowerCase()}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  });
+
+  // ---- Personas de cada biométrico ----
+  let usuariosEquipos = null;      // solo la última lectura de cada equipo
+  let empleadosPorCed = {};
+  async function paginar(ruta) {
+    const todo = [];
+    for (let off = 0; ; off += 1000) {
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/${ruta}&limit=1000&offset=${off}`, { headers: authHeaders() });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.message || `HTTP ${r.status}`);
+      todo.push(...d);
+      if (d.length < 1000) break;
+    }
+    return todo;
+  }
+  async function cargarUsuariosEquipos() {
+    if (usuariosEquipos) return;
+    const [bio, emps] = await Promise.all([
+      paginar("biometrico_usuarios?select=sede,employee_no,cedula,rostros,huellas,tarjetas,actualizado_en&order=sede,employee_no"),
+      paginar("employees_detalle?select=cedula,nombre,area,activo&order=cedula"),
+    ]);
+    const maxPorSede = {};
+    bio.forEach((b) => { const t = new Date(b.actualizado_en).getTime(); if (!(maxPorSede[b.sede] >= t)) maxPorSede[b.sede] = t; });
+    // igual que el conteo de arriba: solo lo de la última lectura de cada equipo (ventana de 30 minutos)
+    usuariosEquipos = bio.filter((b) => new Date(b.actualizado_en).getTime() >= maxPorSede[b.sede] - 30 * 60000);
+    empleadosPorCed = {};
+    emps.forEach((e) => { empleadosPorCed[e.cedula] = e; });
+  }
+  function personasDeEquipo(sede) {
+    const sedesPorCed = {};
+    usuariosEquipos.forEach((u) => { (sedesPorCed[u.cedula] = sedesPorCed[u.cedula] || new Set()).add(u.sede); });
+    const vistos = new Map();
+    usuariosEquipos.filter((u) => u.sede === sede).forEach((u) => {
+      const prev = vistos.get(u.cedula);
+      if (prev) { prev.veces++; prev.rostros += u.rostros || 0; prev.huellas += u.huellas || 0; prev.tarjetas += u.tarjetas || 0; return; }
+      const e = empleadosPorCed[u.cedula];
+      vistos.set(u.cedula, {
+        cedula: u.cedula, nombre: e ? e.nombre : "", area: e ? e.area : "",
+        situacion: !e ? "No está en empleados" : (e.activo ? "Activo" : "Retirado"),
+        rostros: u.rostros || 0, huellas: u.huellas || 0, tarjetas: u.tarjetas || 0,
+        sedes: sedesPorCed[u.cedula], veces: 1,
+      });
+    });
+    return [...vistos.values()].sort((a, b) => String(a.nombre || "~").localeCompare(String(b.nombre || "~"), "es") || a.cedula - b.cedula);
+  }
+  let personasEq = [];
+  function resumenEquipos(sedes) {
+    if (EQUIPOS.every((s) => sedes.has(s))) return { texto: "En los 3 equipos", falta: false };
+    const en = EQUIPOS.filter((s) => sedes.has(s));
+    return { texto: en.length === 1 ? `Solo en ${en[0]}` : `En ${en.join(" y ")} (falta ${EQUIPOS.filter((s) => !sedes.has(s)).join(", ")})`, falta: true };
+  }
+  function filtradasEquipo() {
+    const q = $("eq-texto").value.trim().toLowerCase();
+    const f = $("eq-filtro").value;
+    return personasEq.filter((p) => (!q || String(p.cedula).includes(q) || String(p.nombre || "").toLowerCase().includes(q))
+      && (!f || (f === "todos") === EQUIPOS.every((s) => p.sedes.has(s))));
+  }
+  function pintarPersonasEquipo() {
+    const lista = filtradasEquipo();
+    $("eq-tbody").innerHTML = lista.length === 0
+      ? `<tr><td colspan="8"><div class="empty-state">Nadie coincide con la búsqueda.</div></td></tr>`
+      : lista.map((p) => {
+          const r = resumenEquipos(p.sedes);
+          return `<tr>
+          <td class="cedula">${p.cedula}</td>
+          <td class="nombre">${esc(p.nombre || "—")}</td>
+          <td>${esc(p.area || "—")}</td>
+          <td>${esc(p.situacion)}</td>
+          <td class="num">${p.rostros}</td><td class="num">${p.huellas}</td><td class="num">${p.tarjetas}</td>
+          <td>${EQUIPOS.map((s) => `<span class="en-equipo ${p.sedes.has(s) ? "si" : "no"}">${esc(s)}</span>`).join("")}<br><span class="resumen-equipos${r.falta ? " falta" : ""}">${esc(r.texto)}</span>${p.veces > 1 ? `<br><span class="resumen-equipos falta">Registrada ${p.veces} veces en este equipo</span>` : ""}</td>
+        </tr>`; }).join("");
+    $("eq-count").textContent = lista.length.toLocaleString("es-CO") + " persona" + (lista.length === 1 ? "" : "s");
+  }
+  async function abrirEquipo(sede) {
+    if (equipoAbierto === sede) { cerrarEquipo(); return; }
+    equipoAbierto = sede;
+    pintarEquipos(estadoEquipos);
+    $("sec-equipo").hidden = false;
+    $("equipo-titulo").textContent = `Personas registradas en ${sede}`;
+    $("eq-texto").value = ""; $("eq-filtro").value = "";
+    $("eq-msg").className = "form-msg"; $("eq-msg").textContent = "";
+    $("eq-tbody").innerHTML = usuariosEquipos ? "" : `<tr><td colspan="8"><div class="empty-state">Cargando personas…</div></td></tr>`;
+    try {
+      await cargarUsuariosEquipos();
+    } catch (err) {
+      if (equipoAbierto !== sede) return;
+      $("eq-msg").className = "form-msg error"; $("eq-msg").textContent = "No se pudo cargar la lista: " + (err.message || err);
+      $("eq-tbody").innerHTML = ""; return;
+    }
+    if (equipoAbierto !== sede) return;       // el usuario cambió de equipo mientras cargaba
+    personasEq = personasDeEquipo(sede);
+    const registros = usuariosEquipos.filter((u) => u.sede === sede).length;
+    const dobles = personasEq.filter((p) => p.veces > 1).length;
+    if (registros !== personasEq.length) {
+      $("eq-msg").className = "form-msg";
+      $("eq-msg").textContent = `${sede} tiene ${registros.toLocaleString("es-CO")} registros, pero son ${personasEq.length.toLocaleString("es-CO")} personas distintas: ${dobles} cédula${dobles === 1 ? " está registrada" : "s están registradas"} más de una vez en este equipo (se marcan en la columna "Registrado en").`;
+    }
+    pintarPersonasEquipo();
+    $("sec-equipo").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+  function cerrarEquipo() {
+    equipoAbierto = null;
+    $("sec-equipo").hidden = true;
+    pintarEquipos(estadoEquipos);
+  }
+  $("equipos-estado").addEventListener("click", (e) => { const b = e.target.closest("button.equipo"); if (b) abrirEquipo(b.dataset.sede); });
+  $("btn-cerrar-equipo").addEventListener("click", cerrarEquipo);
+  $("eq-texto").addEventListener("input", pintarPersonasEquipo);
+  $("eq-filtro").addEventListener("change", pintarPersonasEquipo);
+  $("btn-excel-equipo").addEventListener("click", () => {
+    const lista = filtradasEquipo();
+    if (!lista.length) return;
+    const ws = XLSX.utils.json_to_sheet(lista.map((p) => ({
+      "Cédula": p.cedula, "Nombre": p.nombre || "", "Área": p.area || "", "Situación": p.situacion,
+      "Rostros": p.rostros, "Huellas": p.huellas, "Tarjetas": p.tarjetas,
+      "Registrado en": EQUIPOS.filter((s) => p.sedes.has(s)).join(", "), "Le falta": EQUIPOS.filter((s) => !p.sedes.has(s)).join(", "), "Veces en este equipo": p.veces,
+    })));
+    ws["!cols"] = [{ wch: 13 }, { wch: 36 }, { wch: 26 }, { wch: 20 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 24 }, { wch: 22 }, { wch: 12 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, equipoAbierto);
+    XLSX.writeFile(wb, `personas_${String(equipoAbierto).toLowerCase().replace(/\s+/g, "_")}_${new Date().toISOString().slice(0, 10)}.xlsx`);
   });
 
   async function cargar() {
