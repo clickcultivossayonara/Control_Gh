@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2e6b4e">
+<title>Calidad</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --paper: #f6f5f0; --surface: #ffffff; --ink: #1d2420; --ink-soft: #57625b; --ink-faint: #8a9089;
+    --line: #dbdfd4; --line-strong: #c4cabb; --accent: #2e6b4e; --accent-ink: #ffffff;
+    --accent-soft: #e3eee6; --accent-soft-line: #c3ddca; --warn: #b3742f; --warn-soft: #f6e9d7;
+    --critical: #a23d3d; --critical-soft: #f6e0e0;
+    --shadow: 0 1px 2px rgba(29, 36, 32, 0.06), 0 4px 16px rgba(29, 36, 32, 0.05);
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #14180f; --surface: #1b211a; --ink: #eaf0e6; --ink-soft: #a8b3a3; --ink-faint: #6c766a;
+      --line: #2c332a; --line-strong: #3b453a; --accent: #6fbf8f; --accent-ink: #0d1a10;
+      --accent-soft: #223229; --accent-soft-line: #35503d; --warn: #e0a75c; --warn-soft: #3a2f1a;
+      --critical: #e08080; --critical-soft: #3a2020;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 4px 20px rgba(0,0,0,0.35);
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #14180f; --surface: #1b211a; --ink: #eaf0e6; --ink-soft: #a8b3a3; --ink-faint: #6c766a;
+    --line: #2c332a; --line-strong: #3b453a; --accent: #6fbf8f; --accent-ink: #0d1a10;
+    --accent-soft: #223229; --accent-soft-line: #35503d; --warn: #e0a75c; --warn-soft: #3a2f1a;
+    --critical: #e08080; --critical-soft: #3a2020;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 4px 20px rgba(0,0,0,0.35);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: "Archivo", "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; min-height: 100vh; display: flex; align-items: stretch; }
+  .sidebar { width: 264px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--line); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto; transition: width 0.16s ease; }
+  .sidebar.colapsado { width: 64px; }
+  .sidebar-top { display: flex; align-items: center; gap: 10px; padding: 16px 14px; border-bottom: 1px solid var(--line); min-height: 28px; }
+  .sidebar.colapsado .sidebar-top { justify-content: center; padding: 16px 10px; }
+  .sidebar-logo { height: 26px; width: auto; flex-shrink: 0; border-radius: 4px; }
+  .sidebar-brand { font-family: "Fraunces", Georgia, serif; font-weight: 600; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sidebar-toggle { margin-left: auto; background: none; border: none; cursor: pointer; color: var(--ink-soft); padding: 6px; display: flex; align-items: center; justify-content: center; border-radius: 6px; flex-shrink: 0; }
+  .sidebar.colapsado .sidebar-toggle { margin-left: 0; }
+  .sidebar-toggle:hover { background: var(--accent-soft); color: var(--accent); }
+  .sidebar-toggle svg { width: 18px; height: 18px; }
+  .sidebar-nav { flex: 1; padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+  .sidebar-link { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 8px; text-decoration: none; color: var(--ink-soft); font-size: 13.5px; font-weight: 500; white-space: nowrap; overflow: hidden; }
+  .sidebar-link svg { width: 18px; height: 18px; flex-shrink: 0; }
+  .sidebar-link span { overflow: hidden; text-overflow: ellipsis; }
+  .sidebar-link:hover { background: var(--accent-soft); color: var(--accent); }
+  .sidebar-link.activo { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .sidebar.colapsado .sidebar-link { justify-content: center; padding: 9px; }
+  .sidebar.colapsado .sidebar-link span { display: none; }
+  .sidebar-footer { border-top: 1px solid var(--line); padding: 10px 10px; }
+  .sidebar.colapsado .sidebar-footer { padding: 10px 6px; }
+  .sidebar-footer .sesion-box { display: flex !important; flex-direction: column !important; align-items: flex-start !important; gap: 8px !important; justify-content: flex-start !important; margin-top: 0 !important; }
+  .sidebar.colapsado .sidebar-footer .sesion-usuario { display: none; }
+  .sidebar-footer .sesion-usuario { white-space: normal; line-height: 1.4; }
+  .sesion-box { display:flex; align-items:center; gap:12px; font-size:12.5px; color:var(--ink-faint); }
+  .sesion-usuario { font-weight:600; color:var(--ink-soft); }
+  .sesion-salir { font:inherit; font-size:12px; font-weight:600; padding:5px 12px; border-radius:20px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink-soft); cursor:pointer; }
+  .sesion-salir:hover { border-color:var(--accent); color:var(--accent); }
+  .sidebar-backdrop { display: none; position: fixed; inset: 0; background: rgba(20, 24, 15, 0.45); z-index: 40; }
+  .sidebar-backdrop.visible { display: block; }
+  .menu-toggle-movil { display: none; position: fixed; top: 14px; left: 14px; z-index: 30; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; cursor: pointer; color: var(--ink-soft); padding: 8px; align-items: center; justify-content: center; box-shadow: var(--shadow); }
+  .menu-toggle-movil svg { width: 20px; height: 20px; }
+  .page-content { flex: 1; min-width: 0; display: flex; justify-content: center; }
+  .wrap { width: 100%; max-width: 1100px; margin: 0 auto; padding: 22px 24px 48px; display: flex; flex-direction: column; gap: 14px; }
+  .page-header { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; border-bottom: 2px solid var(--ink); padding-bottom: 14px; }
+  .page-header .page-logo { height: 36px; width: auto; }
+  .page-header .page-brand { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-faint); }
+  .page-header h1 { font-family: "Fraunces", Georgia, serif; font-weight: 700; font-size: clamp(24px, 3.4vw, 32px); margin: 0; letter-spacing: 0.01em; text-transform: uppercase; }
+  @media (max-width: 880px) {
+    body { display: block; }
+    .sidebar { position: fixed; left: 0; top: 0; width: 270px !important; height: 100vh; transform: translateX(-100%); transition: transform 0.2s ease; z-index: 50; }
+    .sidebar.abierto-movil { transform: translateX(0); }
+    .sidebar.colapsado .sidebar-link span, .sidebar.colapsado .sidebar-brand, .sidebar.colapsado .sesion-usuario { display: initial; }
+    .sidebar.colapsado .sidebar-top { justify-content: flex-start; padding: 16px 14px; }
+    .sidebar.colapsado .sidebar-link { justify-content: flex-start; padding: 9px 10px; }
+    .sidebar-toggle { display: none; }
+    .menu-toggle-movil { display: flex; }
+    .page-content { display: block; }
+    .wrap { max-width: none; padding: 64px 16px 40px; }
+  }
+
+  /* --- estado de conexion --- */
+  .conexion { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; font-size: 13px; color: var(--ink-soft); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); flex-shrink: 0; }
+  .dot.off { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }
+  .pendientes { font-weight: 600; color: var(--warn); }
+  .btn { font: inherit; font-size: 13.5px; font-weight: 600; padding: 9px 16px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); cursor: pointer; }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn:disabled { opacity: 0.55; cursor: default; }
+  .btn.primario { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.primario:hover { filter: brightness(1.07); color: var(--accent-ink); }
+  .btn.peq { font-size: 12.5px; padding: 6px 12px; border-radius: 20px; }
+  .btn.peligro:hover { border-color: var(--critical); color: var(--critical); }
+
+  /* --- tarjetas --- */
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; }
+  .card h2 { font-family: "Fraunces", Georgia, serif; font-size: 18px; margin: 0 0 12px; font-weight: 600; }
+  .campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+  .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .field label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink-faint); font-weight: 600; }
+  .field select, .field input { font: inherit; font-size: 15px; padding: 9px 10px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--surface); color: var(--ink); width: 100%; min-width: 0; }
+  .field select:focus, .field input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .field.ancho { grid-column: 1 / -1; }
+  .info-labor { font-size: 12.5px; color: var(--ink-soft); margin-top: 8px; min-height: 18px; }
+  .info-labor b { color: var(--ink); }
+
+  .operarios-cab { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 14px 0 8px; }
+  .operarios-cab input[type=search] { flex: 1; min-width: 180px; font: inherit; font-size: 15px; padding: 9px 10px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--surface); color: var(--ink); }
+  .seleccionados { font-size: 12.5px; color: var(--ink-faint); margin-left: auto; }
+  /* Columnas: [marca] Operario | Horas | Presupuestado | Ejecucion real | Real por hora | % Cumplimiento.
+     En pantallas angostas la tabla se desliza de lado; el encabezado queda fijo arriba. */
+  .lista-op { border: 1px solid var(--line); border-radius: 8px; max-height: 60vh; overflow: auto; }
+  .op, .op-col { display: grid; grid-template-columns: 28px minmax(170px, 1fr) 76px 112px 112px 112px 100px; gap: 8px; align-items: center; min-width: 790px; }
+  .op { padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  /* la marca y el nombre quedan fijos a la izquierda al deslizar la tabla de lado */
+  .op > :nth-child(1), .op > :nth-child(2), .op-col > :nth-child(1), .op-col > :nth-child(2) { position: sticky; z-index: 1; background: var(--surface); align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
+  .op > :nth-child(1), .op-col > :nth-child(1) { left: 0; margin: -8px 0 -8px -10px; padding: 8px 0 8px 10px; align-items: flex-start; cursor: pointer; }
+  .op-col > :nth-child(1) { margin: -9px 0 -9px -10px; padding: 9px 0 9px 10px; }
+  .op > :nth-child(2), .op-col > :nth-child(2) { left: 28px; margin: -8px 0; padding: 8px 6px 8px 8px; box-shadow: 6px 0 6px -6px rgba(0,0,0,0.18); }
+  .op-col > :nth-child(2) { margin: -9px 0; padding: 9px 6px 9px 8px; }
+  .op.sel > :nth-child(1), .op.sel > :nth-child(2) { background: var(--accent-soft); }
+  .op-col > :nth-child(1), .op-col > :nth-child(2) { background: var(--ink); }
+  .op .v { text-align: right; font-variant-numeric: tabular-nums; font-size: 14px; color: var(--ink); white-space: nowrap; }
+  .op .v.vacio-c { color: var(--ink-faint); }
+  .op:last-child { border-bottom: none; }
+  .op.sel { background: var(--accent-soft); }
+  .op input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); margin: 0; }
+  .op .nom { font-size: 14px; font-weight: 500; line-height: 1.25; min-width: 0; }
+  .op .nom small { display: block; font-size: 11.5px; color: var(--ink-faint); font-weight: 400; font-family: "IBM Plex Mono", ui-monospace, monospace; }
+  .op .nom .ya { display: inline-block; margin-left: 4px; font-family: "Archivo", sans-serif; font-size: 10.5px; font-weight: 700; color: var(--warn); background: var(--warn-soft); border-radius: 10px; padding: 1px 7px; }
+  .op input[type=number] { font: inherit; font-size: 15px; padding: 7px 6px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface); color: var(--ink); width: 100%; text-align: right; font-variant-numeric: tabular-nums; }
+  .op input[type=number]:disabled { opacity: 0.4; }
+  .op-col { position: sticky; top: 0; z-index: 2; background: var(--ink); color: var(--paper); padding: 9px 10px; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; line-height: 1.2; }
+  .op-col span:nth-child(n+3) { text-align: right; }
+  .acciones { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+  .msg { font-size: 13px; color: var(--ink-soft); margin-right: auto; }
+  .msg.ok { color: var(--accent); font-weight: 600; }
+  .msg.err { color: var(--critical); font-weight: 600; }
+  .vacio { padding: 26px 12px; text-align: center; color: var(--ink-faint); font-size: 14px; }
+
+  /* --- registros --- */
+  .reg-cab { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .reg-cab h2 { margin: 0; margin-right: auto; }
+  .reg-cab .field { min-width: 150px; }
+  .totales { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .tot { border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font-size: 12px; color: var(--ink-faint); }
+  .tot b { display: block; font-size: 17px; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .grupo { margin-top: 12px; }
+  .grupo-tit { font-size: 12.5px; font-weight: 700; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 6px; display: flex; justify-content: space-between; gap: 8px; }
+  .grupo-tit span { font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--ink-faint); }
+  .reg { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 6px; background: var(--surface); }
+  .reg.pend { border-style: dashed; border-color: var(--warn); }
+  .reg.error { border-color: var(--critical); background: var(--critical-soft); }
+  .reg .quien { font-weight: 600; font-size: 14px; }
+  .reg .det { font-size: 12.5px; color: var(--ink-soft); grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; font-variant-numeric: tabular-nums; }
+  .reg .det b { color: var(--ink); }
+  .reg .acc { display: flex; gap: 6px; align-items: start; }
+  .pct { font-weight: 700; }
+  .pct.alto { color: var(--accent); } .pct.medio { color: var(--warn); } .pct.bajo { color: var(--critical); }
+  .etq { font-size: 10.5px; font-weight: 700; padding: 1px 8px; border-radius: 10px; background: var(--warn-soft); color: var(--warn); margin-left: 6px; vertical-align: 1px; }
+  .etq.err { background: var(--critical); color: #fff; }
+  .editar { grid-column: 1 / -1; display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; margin-top: 4px; }
+  .editar .field { width: 120px; }
+  footer { font-size: 12px; color: var(--ink-faint); text-align: center; padding-top: 8px; }
+  @media (max-width: 520px) {
+    .page-header h1 { font-size: 21px; }
+    .op, .op-col { grid-template-columns: 26px minmax(150px, 1fr) 68px 100px 100px 100px 88px; gap: 6px; min-width: 700px; padding-left: 8px; padding-right: 8px; }
+    .acciones .btn { flex: 1; }
+  }
+  /* --- calidad --- */
+  .field textarea { font: inherit; font-size: 15px; padding: 9px 10px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--surface); color: var(--ink); width: 100%; resize: vertical; }
+  .field textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  #f-buscar { margin-bottom: 6px; }
+  .crit-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 16px 0 8px; }
+  .crit-tit { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink-faint); font-weight: 600; }
+  .crit-tit small { text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 12px; margin-left: 4px; }
+  .resultado { font-size: 14px; color: var(--ink-soft); }
+  .resultado b { font-size: 18px; margin-left: 4px; }
+  .criterios { border: 1px solid var(--line); border-radius: 8px; }
+  .crit { display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 14px; line-height: 1.3; }
+  .crit:last-child { border-bottom: none; }
+  .crit.sel { background: var(--critical-soft); }
+  .crit input { width: 20px; height: 20px; accent-color: var(--critical); margin: 0; }
+  .crit-peso { font-variant-numeric: tabular-nums; font-size: 12.5px; color: var(--ink-faint); white-space: nowrap; }
+  .crit.sel .crit-peso { color: var(--critical); font-weight: 700; }
+  .obs { margin-top: 14px; }
+  .defectos { margin: 2px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; width: 100%; }
+  .defectos span { color: var(--critical); font-weight: 600; white-space: nowrap; }
+  .obs-txt { font-style: italic; white-space: pre-wrap; }
+  .reg .quien .pct { margin-left: 6px; }
+</style>
+<link rel="stylesheet" href="responsive.css">
+<script src="responsive.js" defer></script>
+<link rel="stylesheet" href="tema-claro.css">
+</head>
+<body>
+
+<div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+<button type="button" class="menu-toggle-movil" id="menu-toggle-movil" aria-label="Abrir menú">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"></path></svg>
+</button>
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-top">
+    <img src="logo-sayonara.png" alt="Cultivos Sayonara" class="sidebar-logo">
+    <span class="sidebar-brand">Cultivos Sayonara</span>
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle" aria-label="Colapsar menú">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"></path></svg>
+    </button>
+  </div>
+  <div class="sidebar-nav" id="sidebar-nav">
+    <a class="sidebar-link" href="index.html" data-pagina="inicio">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V21h14V9.5"></path><path d="M9 21v-6h6v6"></path></svg>
+      <span>Inicio</span>
+    </a>
+    <a class="sidebar-link" href="empleados.html" data-pagina="empleados">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"></path><circle cx="10" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+      <span>Empleados</span>
+    </a>
+    <a class="sidebar-link" href="registro-biometrico.html" data-pagina="registro_biometrico">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>
+      <span>Registro Biométrico</span>
+    </a>
+    <a class="sidebar-link" href="permisos.html" data-pagina="permisos">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"></path></svg>
+      <span>Permisos</span>
+    </a>
+    <a class="sidebar-link" href="novedades.html" data-pagina="novedades">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"></path></svg>
+      <span>Novedades</span>
+    </a>
+    <a class="sidebar-link" href="ausentismo.html" data-pagina="ausentismo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.17 9.17a3 3 0 1 1 4.24 4.24M12 8v1M15 15l6 6"></path></svg>
+      <span>Ausentismo</span>
+    </a>
+    <a class="sidebar-link" href="nomina.html" data-pagina="nomina">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line><line x1="6" y1="15" x2="10" y2="15"></line></svg>
+      <span>Nómina</span>
+    </a>
+    <a class="sidebar-link" href="configuraciones.html" data-pagina="configuraciones">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+      <span>Configuraciones</span>
+    </a>
+    <a class="sidebar-link" href="usuarios.html" data-pagina="usuarios">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21a8 8 0 0 0-16 0"></path><circle cx="12" cy="8" r="5"></circle></svg>
+      <span>Usuarios</span>
+    </a>
+    <a class="sidebar-link" href="ajuste-marcaciones.html" data-pagina="ajuste_marcaciones">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"></path></svg>
+      <span>Ajuste de marcaciones</span>
+    </a>
+    <a class="sidebar-link" href="cruce-biometrico.html" data-pagina="cruce_biometrico">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"></circle><path d="M1 21a8 8 0 0 1 16 0"></path><path d="M17 11l2 2 4-4"></path></svg>
+      <span>Cruce con el biométrico</span>
+    </a>
+    <a class="sidebar-link" href="bonificaciones.html" data-pagina="bonificaciones">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M14.8 9.2a3 3 0 0 0-2.8-1.7c-1.7 0-3 .9-3 2.1 0 3 5.9 1.4 5.9 4.5 0 1.2-1.3 2.1-2.9 2.1a3 3 0 0 1-2.9-1.7M12 6v1.5M12 16.5V18"></path></svg>
+      <span>Bonificaciones</span>
+    </a>
+    <a class="sidebar-link" href="colillas.html" data-pagina="colillas">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"></path><path d="M9 8h6M9 12h6"></path></svg>
+      <span>Colillas de pago</span>
+    </a>
+    <a class="sidebar-link" href="rendimiento.html" data-pagina="rendimiento">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"></path><path d="M7 15l4-4 3 3 5-6"></path></svg>
+      <span>Rendimiento</span>
+    </a>
+    <a class="sidebar-link activo" href="calidad.html" data-pagina="calidad">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="M9 12l2 2 4-4"></path></svg>
+      <span>Calidad</span>
+    </a>
+    <a class="sidebar-link" href="buzon.html" data-pagina="buzon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"></path><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path></svg>
+      <span>Buzón</span>
+    </a>
+  </div>
+  <div class="sidebar-footer">
+    <div class="sesion-box" id="sesion-box"></div>
+  </div>
+</nav>
+
+<div class="page-content">
+<div class="wrap">
+  <div class="page-header">
+    <img src="logo-sayonara.png" alt="Cultivos Sayonara" class="page-logo">
+    <span class="page-brand">Cultivos Sayonara</span>
+    <h1>Calidad</h1>
+  </div>
+
+  <div class="conexion" id="conexion">
+    <span class="dot" id="dot"></span><span id="estado-red">Cargando…</span>
+    <span class="pendientes" id="pendientes"></span>
+    <button type="button" class="btn peq" id="btn-enviar" hidden>Enviar ahora</button>
+  </div>
+
+  <section class="card" id="card-registrar">
+    <h2>Evaluar</h2>
+    <div class="campos">
+      <div class="field"><label for="f-fecha">Fecha</label><input type="date" id="f-fecha"></div>
+      <div class="field"><label for="f-area">Área</label><select id="f-area"></select></div>
+      <div class="field ancho"><label for="f-labor">Labor</label><select id="f-labor"></select></div>
+      <div class="field ancho"><label for="f-operario">Operario</label>
+        <input type="search" id="f-buscar" placeholder="Buscar por nombre o cédula" autocomplete="off">
+        <select id="f-operario"></select>
+      </div>
+    </div>
+
+    <div class="crit-cab">
+      <span class="crit-tit">Criterios <small>marca los defectos encontrados</small></span>
+      <span class="resultado" id="resultado"></span>
+    </div>
+    <div class="criterios" id="criterios"><div class="vacio">Elige el área y la labor.</div></div>
+
+    <div class="field ancho obs"><label for="f-obs">Observaciones</label><textarea id="f-obs" rows="3" maxlength="1000"></textarea></div>
+
+    <div class="acciones">
+      <span class="msg" id="msg"></span>
+      <button type="button" class="btn" id="btn-limpiar">Limpiar</button>
+      <button type="button" class="btn primario" id="btn-guardar">Guardar</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="reg-cab">
+      <h2>Evaluaciones</h2>
+      <div class="field"><label for="v-fecha">Fecha</label><input type="date" id="v-fecha"></div>
+      <div class="field"><label for="v-area">Área</label><select id="v-area"></select></div>
+    </div>
+    <div class="totales" id="totales"></div>
+    <div id="registros"><div class="vacio">Cargando…</div></div>
+  </section>
+
+  <footer>Las evaluaciones se guardan en este celular y se envían solas cuando hay señal.</footer>
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(async function () {
+  "use strict";
+  // Misma conexion que auth.js. Igual que Rendimiento, esta pagina no usa auth.js para poder trabajar sin senal
+  // con el perfil guardado de la ultima vez.
+  const SUPABASE_URL = "https://kgtwqywbowhllxqdjegi.supabase.co";
+  const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtndHdxeXdib3dobGx4cWRqZWdpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODczMzQ4NjUsImV4cCI6MjEwMjkxMDg2NX0.NsrxM2EdIDvnmCPWjiNR3pBpcMXgPy8bQwagMOYAHHQ";
+  const CLAVE_TOKEN = "sb-kgtwqywbowhllxqdjegi-auth-token";
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const LS = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  };
+  const ROL_ETIQUETA = { super_admin: "Super Admin", admin: "Administrador", nomina: "Nómina", rrhh: "RRHH", jefe_area: "Jefe de área", supervisor: "Supervisor", auxiliar: "Auxiliar" };
+  const ROL_BASE = { super_admin: "admin", rrhh: "nomina", auxiliar: "supervisor" };
+  const fmtN = (v, d = 0) => v == null || v === "" || isNaN(v) ? "—" : Number(v).toLocaleString("es-CO", { maximumFractionDigits: d, minimumFractionDigits: 0 });
+  const fmtP = (v, d = 0) => v == null || isNaN(v) ? "—" : fmtN(Number(v) * 100, d) + "%";
+  const hoyISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === "x" ? r : (r & 0x3 | 0x8)).toString(16); }));
+  const enLinea = () => navigator.onLine !== false;
+  const esErrorRed = (e) => !enLinea() || /fetch|network|load failed|conexi/i.test(String((e && (e.message || e)) || ""));
+  const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+  // ---------------------------------------------------------------- sesion (funciona sin senal)
+  let uid = null;
+  { const { data } = await sb.auth.getSession().catch(() => ({ data: {} }));
+    uid = data && data.session ? data.session.user.id : null;
+    if (!uid) { const t = LS.get(CLAVE_TOKEN, null); if (t && t.user && !enLinea()) uid = t.user.id; } }
+  if (!uid) { location.href = "login.html?next=calidad.html"; return; }
+
+  // el perfil se comparte con Rendimiento (es el mismo usuario)
+  const CLAVE_PERFIL = "rend_perfil_" + uid;
+  let perfil = null;
+  try {
+    const { data, error } = await sb.from("usuarios_perfil").select("nombre,email,rol,areas,activo,debe_cambiar_password").eq("id", uid).single();
+    if (error) throw error;
+    perfil = data;
+    if (!perfil.activo) { await sb.auth.signOut(); location.href = "login.html?motivo=desactivada"; return; }
+    if (perfil.debe_cambiar_password) { location.href = "restablecer.html?motivo=temporal"; return; }
+    perfil.permisos = {};
+    if (perfil.rol !== "super_admin") {
+      const [a, b] = await Promise.all([
+        sb.from("permisos_rol").select("pagina,puede_ver").eq("rol", perfil.rol),
+        sb.from("permisos_usuario").select("pagina,puede_ver").then((r) => r, () => ({ data: null })),
+      ]);
+      (a.data || []).forEach((f) => { perfil.permisos[f.pagina] = f.puede_ver; });
+      (b.data || []).forEach((f) => { perfil.permisos[f.pagina] = f.puede_ver; });
+    }
+    LS.set(CLAVE_PERFIL, perfil);
+  } catch (e) {
+    perfil = LS.get(CLAVE_PERFIL, null);
+    if (!perfil) {
+      if (esErrorRed(e)) { document.querySelector(".wrap").insertAdjacentHTML("beforeend", '<div class="card vacio">Sin señal. Abre esta página una vez con internet para poder usarla después sin señal.</div>'); return; }
+      await sb.auth.signOut(); location.href = "login.html?motivo=sin_perfil"; return;
+    }
+  }
+  const esSuper = perfil.rol === "super_admin";
+  const puede = (p) => esSuper || !!perfil.permisos[p];
+  if (!puede("calidad")) { location.href = "index.html"; return; }
+  const rolBase = ROL_BASE[perfil.rol] || perfil.rol;
+  const veTodo = rolBase === "admin" || rolBase === "nomina";
+  const puedeRegistrar = rolBase === "admin" || rolBase === "jefe_area" || rolBase === "supervisor";
+
+  // menu lateral (igual que las demas paginas)
+  document.querySelectorAll("#sidebar-nav [data-pagina]").forEach((a) => { if (!puede(a.dataset.pagina)) a.remove(); });
+  $("sesion-box").innerHTML = `<span class="sesion-usuario">${esc(perfil.nombre)} &middot; ${esc(ROL_ETIQUETA[perfil.rol] || perfil.rol)}</span><button type="button" class="sesion-salir" id="btn-cerrar-sesion">Cerrar sesión</button>`;
+  $("btn-cerrar-sesion").addEventListener("click", async () => {
+    if (pendientes().length && !confirm("Hay evaluaciones sin enviar en este celular. Si cierras sesión no se pierden, pero no se envían hasta que vuelvas a entrar. ¿Cerrar sesión?")) return;
+    await sb.auth.signOut(); location.href = "login.html";
+  });
+  { const sidebar = $("sidebar"), backdrop = $("sidebar-backdrop");
+    const colapsar = (c) => { sidebar.classList.toggle("colapsado", c); try { localStorage.setItem("sidebar-colapsado", c ? "1" : "0"); } catch (e) {} };
+    colapsar((() => { try { return localStorage.getItem("sidebar-colapsado") === "1"; } catch (e) { return false; } })());
+    $("sidebar-toggle").addEventListener("click", () => colapsar(!sidebar.classList.contains("colapsado")));
+    const movil = (a) => { sidebar.classList.toggle("abierto-movil", a); backdrop.classList.toggle("visible", a); };
+    $("menu-toggle-movil").addEventListener("click", () => movil(!sidebar.classList.contains("abierto-movil")));
+    backdrop.addEventListener("click", () => movil(false)); }
+
+  // ---------------------------------------------------------------- catalogos (se guardan para usarlos sin senal)
+  const CLAVE_CAT = "cal_catalogos_" + uid;
+  let cat = LS.get(CLAVE_CAT, null);
+
+  async function todo(tabla, select, filtros = "") {
+    const out = [];
+    for (let off = 0; ; off += 1000) {
+      const { data: { session } } = await sb.auth.getSession();
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/${tabla}?select=${select}${filtros}&limit=1000&offset=${off}`,
+        { headers: { apikey: SUPABASE_ANON_KEY, Authorization: "Bearer " + (session ? session.access_token : SUPABASE_ANON_KEY) } });
+      if (!r.ok) throw new Error(`${tabla}: HTTP ${r.status}`);
+      const p = await r.json(); out.push(...p); if (p.length < 1000) return out;
+    }
+  }
+
+  async function cargarCatalogos() {
+    const [empleados, criterios] = await Promise.all([
+      todo("employees_detalle", "cedula,nombre,area,sede", "&activo=eq.true&order=nombre.asc,cedula.asc"),
+      todo("tipos_disturbios", "id,disturbio,puntaje,conformidad_defecto,labor,area_control",
+           "&disturbio=not.is.null&labor=not.is.null&area_control=not.is.null&order=id.asc"),
+    ]);
+    cat = { empleados, criterios, cargado: new Date().toISOString() };
+    LS.set(CLAVE_CAT, cat);
+  }
+
+  try { await cargarCatalogos(); } catch (e) {
+    if (!cat) { $("criterios").innerHTML = `<div class="vacio">No se pudieron cargar los datos${esErrorRed(e) ? " (sin señal). Abre la página una vez con internet." : ": " + esc(e.message)}</div>`; }
+  }
+  if (!cat) return;
+
+  const empPorCedula = new Map(cat.empleados.map((e) => [Number(e.cedula), e]));
+  const critPorId = new Map(cat.criterios.map((c) => [c.id, c]));
+  // orden de los criterios: por el numero con el que empiezan ("1. ...", "2. ..."), luego por ID
+  const numCrit = (c) => { const m = String(c.disturbio).match(/^\s*(\d+)/); return m ? Number(m[1]) : 999; };
+  const criteriosDe = (area, labor) => cat.criterios.filter((c) => c.area_control === area && c.labor === labor)
+    .sort((a, b) => numCrit(a) - numCrit(b) || a.id.localeCompare(b.id, "es", { numeric: true }));
+  const pctCalidad = (ids) => Math.max(0, 1 - ids.reduce((s, id) => s + (Number((critPorId.get(id) || {}).conformidad_defecto) || 0), 0));
+  const claseP = (p) => p == null ? "" : (p >= 0.95 ? "alto" : (p >= 0.85 ? "medio" : "bajo"));
+
+  // ---------------------------------------------------------------- cola de evaluaciones sin enviar
+  const CLAVE_COLA = "cal_cola_" + uid;
+  const pendientes = () => LS.get(CLAVE_COLA, []);
+  const guardarCola = (c) => LS.set(CLAVE_COLA, c);
+
+  // ---------------------------------------------------------------- formulario
+  const areasConCriterios = [...new Set(cat.criterios.map((c) => c.area_control))];
+  const areasPropias = (veTodo ? areasConCriterios : (perfil.areas || []).slice()).sort((a, b) => a.localeCompare(b, "es"));
+  const opcionesArea = areasPropias.map((a) => `<option value="${esc(a)}">${esc(a)}</option>`).join("");
+  $("f-area").innerHTML = opcionesArea || '<option value="">Sin áreas asignadas</option>';
+  $("v-area").innerHTML = '<option value="">Todas mis áreas</option>' + opcionesArea;
+  $("f-fecha").value = hoyISO(); $("f-fecha").max = hoyISO();
+  $("v-fecha").value = hoyISO(); $("v-fecha").max = hoyISO();
+  { const u = LS.get("cal_ultimo_" + uid, {}); if (u.area && areasPropias.includes(u.area)) $("f-area").value = u.area; }
+
+  if (!puedeRegistrar) {
+    $("card-registrar").innerHTML = `<h2>Evaluar</h2><div class="vacio">Tu rol (${esc(ROL_ETIQUETA[perfil.rol] || perfil.rol)}) solo consulta. Evalúan los jefes de área y supervisores.</div>`;
+  }
+
+  let marcados = new Set();   // IDs de criterios marcados
+
+  function pintarLabores() {
+    if (!puedeRegistrar) return;
+    const area = $("f-area").value, u = LS.get("cal_ultimo_" + uid, {});
+    // solo las labores del area elegida que tienen criterios
+    const labores = [...new Set(cat.criterios.filter((c) => c.area_control === area).map((c) => c.labor))].sort((a, b) => a.localeCompare(b, "es"));
+    $("f-labor").innerHTML = labores.length ? '<option value="">Elige la labor…</option>' + labores.map((l) => `<option value="${esc(l)}">${esc(l)}</option>`).join("")
+                                            : '<option value="">Esta área no tiene criterios de calidad</option>';
+    $("f-labor").disabled = !labores.length;
+    if (u.labores && labores.includes(u.labores[area])) $("f-labor").value = u.labores[area];
+    marcados = new Set();
+    pintarCriterios();
+  }
+
+  function evaluadosHoy() {
+    // cedulas ya evaluadas en esa labor ese dia (en el servidor o en la cola)
+    const f = $("f-fecha").value, l = $("f-labor").value, a = $("f-area").value, s = new Set();
+    pendientes().forEach((r) => { if (r.fecha === f && r.labor === l && r.area === a) s.add(Number(r.cedula)); });
+    (regCache[f] || []).forEach((r) => { if (r.labor === l && r.area === a) s.add(Number(r.cedula)); });
+    return s;
+  }
+
+  function pintarOperarios() {
+    if (!puedeRegistrar) return;
+    const area = $("f-area").value, q = norm($("f-buscar").value.trim()), antes = $("f-operario").value;
+    const ya = evaluadosHoy();
+    const lista = cat.empleados.filter((e) => e.area === area && (!q || String(e.cedula).includes(q) || norm(e.nombre).includes(q)));
+    $("f-operario").innerHTML = lista.length
+      ? `<option value="">${q ? `${lista.length} coinciden — elige el operario…` : "Elige el operario…"}</option>` +
+        lista.map((e) => `<option value="${e.cedula}">${ya.has(Number(e.cedula)) ? "✓ " : ""}${esc(e.nombre)} · ${e.cedula}</option>`).join("")
+      : `<option value="">${q ? "Ningún operario coincide con la búsqueda" : "No hay operarios activos en esta área"}</option>`;
+    if (lista.length === 1 && q) $("f-operario").value = String(lista[0].cedula);
+    else if (lista.some((e) => String(e.cedula) === antes)) $("f-operario").value = antes;
+  }
+
+  function pintarCriterios() {
+    if (!puedeRegistrar) return;
+    const area = $("f-area").value, labor = $("f-labor").value;
+    const lista = labor ? criteriosDe(area, labor) : [];
+    $("criterios").innerHTML = lista.length ? lista.map((c) => `
+      <label class="crit${marcados.has(c.id) ? " sel" : ""}">
+        <input type="checkbox" value="${esc(c.id)}" ${marcados.has(c.id) ? "checked" : ""}>
+        <span class="crit-txt">${esc(c.disturbio)}</span>
+        <span class="crit-peso">−${fmtP(c.conformidad_defecto, 1)}</span>
+      </label>`).join("") : `<div class="vacio">${labor ? "Esta labor no tiene criterios." : "Elige la labor para ver sus criterios."}</div>`;
+    pintarResultado();
+  }
+
+  function pintarResultado() {
+    if (!$("f-labor").value) { $("resultado").innerHTML = ""; return; }
+    const p = pctCalidad([...marcados]), n = marcados.size;
+    $("resultado").innerHTML = `${n} defecto${n === 1 ? "" : "s"} · Calidad <b class="pct ${claseP(p)}">${fmtP(p, 1)}</b>`;
+  }
+
+  if (puedeRegistrar) {
+    $("criterios").addEventListener("change", (ev) => {
+      const cb = ev.target; if (cb.type !== "checkbox") return;
+      if (cb.checked) marcados.add(cb.value); else marcados.delete(cb.value);
+      cb.closest(".crit").classList.toggle("sel", cb.checked);
+      pintarResultado();
+    });
+    let tb; $("f-buscar").addEventListener("input", () => { clearTimeout(tb); tb = setTimeout(pintarOperarios, 200); });
+    $("f-area").addEventListener("change", () => { $("f-buscar").value = ""; pintarLabores(); pintarOperarios(); });
+    $("f-labor").addEventListener("change", () => { marcados = new Set(); pintarCriterios(); pintarOperarios(); });
+    $("f-fecha").addEventListener("change", pintarOperarios);
+    const limpiar = () => { marcados = new Set(); $("f-buscar").value = ""; $("f-obs").value = ""; pintarOperarios(); $("f-operario").value = ""; pintarCriterios(); };
+    $("btn-limpiar").addEventListener("click", () => { $("msg").textContent = ""; limpiar(); });
+
+    $("btn-guardar").addEventListener("click", () => {
+      const msg = $("msg"); msg.className = "msg";
+      const fecha = $("f-fecha").value, area = $("f-area").value, labor = $("f-labor").value, cedula = Number($("f-operario").value);
+      const err = (t) => { msg.className = "msg err"; msg.textContent = t; };
+      if (!fecha) return err("Elige la fecha.");
+      if (fecha > hoyISO()) return err("La fecha no puede ser futura.");
+      if (!area) return err("Elige el área.");
+      if (!labor) return err("Elige la labor.");
+      const e = empPorCedula.get(cedula);
+      if (!cedula || !e) return err("Elige el operario.");
+      if (evaluadosHoy().has(cedula) && !confirm(`${e.nombre} ya tiene una evaluación de ${labor} ese día. ¿Guardar otra de todas formas?`)) return;
+
+      const criterios = [...marcados].sort();
+      const nueva = { client_id: uuid(), fecha, cedula, area, sede: e.sede || null, labor, criterios,
+                      observaciones: $("f-obs").value.trim() || null,
+                      _nombre: e.nombre, _creado: new Date().toISOString(), _error: null };
+      if (!guardarCola(pendientes().concat([nueva]))) return err("No se pudo guardar en el celular (memoria llena).");
+      const u = LS.get("cal_ultimo_" + uid, {}); u.area = area; u.labores = u.labores || {}; u.labores[area] = labor; LS.set("cal_ultimo_" + uid, u);
+      msg.className = "msg ok";
+      msg.textContent = `Evaluación de ${e.nombre} guardada (${fmtP(pctCalidad(criterios), 1)})${enLinea() ? ", enviando…" : " en el celular. Se envía cuando haya señal."}`;
+      $("v-fecha").value = fecha;
+      limpiar(); pintarRegistros(); sincronizar();
+    });
+  }
+
+  // ---------------------------------------------------------------- envio al servidor
+  let enviando = false;
+  async function sincronizar() {
+    pintarEstado();
+    if (enviando || !enLinea()) return;
+    const cola = pendientes().filter((r) => !r._error);
+    if (!cola.length) { if (enLinea()) cargarRegistros(); return; }
+    enviando = true; pintarEstado();
+    try {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) { $("estado-red").textContent = "Tu sesión venció: vuelve a entrar para enviar las evaluaciones pendientes."; return; }
+      for (const r of cola) {
+        const fila = { client_id: r.client_id, fecha: r.fecha, cedula: r.cedula, area: r.area, sede: r.sede, labor: r.labor, criterios: r.criterios, observaciones: r.observaciones };
+        const { error } = await sb.from("calidad").upsert(fila, { onConflict: "client_id", ignoreDuplicates: true });
+        if (error && esErrorRed(error)) break;                     // se perdio la senal: se reintenta despues
+        const c = pendientes(), i = c.findIndex((x) => x.client_id === r.client_id);
+        if (i < 0) continue;
+        if (error) c[i]._error = error.message || String(error); else c.splice(i, 1);
+        guardarCola(c);
+      }
+    } catch (e) { /* sin senal: queda en la cola */ }
+    finally { enviando = false; pintarEstado(); await cargarRegistros(); }
+  }
+
+  function pintarEstado() {
+    const c = pendientes(), err = c.filter((r) => r._error).length, pend = c.length - err;
+    $("dot").classList.toggle("off", !enLinea());
+    $("estado-red").textContent = enviando ? "Enviando evaluaciones…" : (enLinea() ? "En línea" : "Sin señal: las evaluaciones se guardan en este celular");
+    $("pendientes").textContent = (pend ? `${pend} sin enviar` : "") + (err ? `${pend ? " · " : ""}${err} con error` : "");
+    $("btn-enviar").hidden = !(pend && enLinea() && !enviando);
+  }
+  $("btn-enviar").addEventListener("click", sincronizar);
+  window.addEventListener("online", sincronizar);
+  window.addEventListener("offline", pintarEstado);
+  setInterval(() => { if (pendientes().some((r) => !r._error)) sincronizar(); }, 60000);
+
+  // ---------------------------------------------------------------- evaluaciones del dia
+  const regCache = LS.get("cal_reg_" + uid, {});    // fecha -> evaluaciones del servidor (ultima copia)
+  async function cargarRegistros() {
+    const f = $("v-fecha").value; if (!f) return;
+    if (!enLinea()) { pintarRegistros(); return; }
+    try {
+      // la tabla ya filtra por las areas de quien consulta
+      regCache[f] = await todo("calidad", "id,fecha,cedula,nombre_operario,area,labor,criterios,criterios_detalle,cantidad_defectos,pct_calidad,observaciones,nombre_jefe,client_id",
+        `&fecha=eq.${f}&order=area.asc,labor.asc,nombre_operario.asc,id.asc`);
+      Object.keys(regCache).sort().reverse().slice(7).forEach((k) => delete regCache[k]);   // solo los ultimos 7 dias consultados
+      LS.set("cal_reg_" + uid, regCache);
+    } catch (e) { /* se muestra la ultima copia */ }
+    pintarRegistros(); pintarOperarios();
+  }
+
+  function pintarRegistros() {
+    const f = $("v-fecha").value, area = $("v-area").value;
+    const serv = (regCache[f] || []).map((r) => ({ ...r, _tipo: "serv" }));
+    const cola = pendientes().filter((r) => r.fecha === f).map((r) => ({
+      ...r, nombre_operario: r._nombre, pct_calidad: pctCalidad(r.criterios), cantidad_defectos: r.criterios.length,
+      criterios_detalle: r.criterios.map((id) => critPorId.get(id) || { id, disturbio: id, conformidad_defecto: 0 }),
+      _tipo: r._error ? "error" : "pend" }));
+    const lista = cola.concat(serv).filter((r) => !area || r.area === area);
+    const prom = lista.length ? lista.reduce((s, r) => s + Number(r.pct_calidad), 0) / lista.length : null;
+    const conDef = lista.filter((r) => Number(r.cantidad_defectos) > 0).length;
+    $("totales").innerHTML = lista.length ? `<div class="tot"><b>${lista.length}</b>evaluaciones</div><div class="tot"><b>${new Set(lista.map((r) => r.cedula)).size}</b>personas</div>` +
+      `<div class="tot"><b>${conDef}</b>con defectos</div><div class="tot"><b class="pct ${claseP(prom)}">${fmtP(prom, 1)}</b>calidad promedio</div>` : "";
+    if (!lista.length) { $("registros").innerHTML = `<div class="vacio">${enLinea() || regCache[f] ? "No hay evaluaciones este día." : "Sin señal: no hay copia guardada de este día."}</div>`; return; }
+    const grupos = new Map();
+    lista.forEach((r) => { const k = `${r.area} · ${r.labor}`; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(r); });
+    $("registros").innerHTML = [...grupos.entries()].map(([k, rs]) => {
+      const gp = rs.reduce((s, r) => s + Number(r.pct_calidad), 0) / rs.length;
+      return `<div class="grupo"><div class="grupo-tit">${esc(k)}<span>${rs.length} · <b class="pct ${claseP(gp)}">${fmtP(gp, 1)}</b></span></div>` +
+        rs.map((r) => {
+          const p = Number(r.pct_calidad), det = r.criterios_detalle || [];
+          const borrable = r._tipo === "serv" && puedeRegistrar && enLinea();
+          return `<div class="reg${r._tipo === "pend" ? " pend" : ""}${r._tipo === "error" ? " error" : ""}" data-id="${esc(r.id || "")}" data-cid="${esc(r.client_id || "")}">
+            <div class="quien">${esc(r.nombre_operario || r.cedula)} <b class="pct ${claseP(p)}">${fmtP(p, 1)}</b>${r._tipo === "pend" ? '<span class="etq">sin enviar</span>' : ""}${r._tipo === "error" ? '<span class="etq err">no se pudo guardar</span>' : ""}</div>
+            <div class="acc">${borrable ? '<button type="button" class="btn peq peligro" data-acc="borrar">Borrar</button>' : ""}${r._tipo !== "serv" ? '<button type="button" class="btn peq peligro" data-acc="quitar">Quitar</button>' : ""}</div>
+            <div class="det">${det.length ? `<ul class="defectos">${det.map((d) => `<li>${esc(d.disturbio)} <span>−${fmtP(d.conformidad_defecto, 1)}</span></li>`).join("")}</ul>` : '<span>Sin defectos</span>'}</div>
+            ${r.observaciones ? `<div class="det obs-txt">${esc(r.observaciones)}</div>` : ""}
+            <div class="det"><span>Cédula ${esc(r.cedula)}</span>${r.nombre_jefe ? `<span>Por ${esc(r.nombre_jefe)}</span>` : ""}</div>
+            ${r._error ? `<div class="det" style="color:var(--critical)">${esc(r._error)}</div>` : ""}
+          </div>`;
+        }).join("") + "</div>";
+    }).join("");
+  }
+
+  $("registros").addEventListener("click", async (ev) => {
+    const b = ev.target.closest("button[data-acc]"); if (!b) return;
+    const caja = b.closest(".reg"), id = caja.dataset.id, cid = caja.dataset.cid;
+    if (b.dataset.acc === "quitar") {
+      if (!confirm("¿Quitar esta evaluación? Todavía no se ha enviado, así que se borra solo de este celular.")) return;
+      guardarCola(pendientes().filter((r) => r.client_id !== cid)); pintarEstado(); pintarRegistros(); pintarOperarios(); return;
+    }
+    if (b.dataset.acc === "borrar") {
+      if (!confirm("¿Borrar esta evaluación de calidad? No se puede deshacer.")) return;
+      b.disabled = true;
+      const { error } = await sb.from("calidad").delete().eq("id", id);
+      if (error) { alert("No se pudo borrar: " + error.message); b.disabled = false; return; }
+      cargarRegistros();
+    }
+  });
+  $("v-fecha").addEventListener("change", cargarRegistros);
+  $("v-area").addEventListener("change", pintarRegistros);
+
+  // ---------------------------------------------------------------- arranque
+  pintarLabores(); pintarOperarios(); pintarEstado(); pintarRegistros();
+  sincronizar();
+  // mismo service worker de Rendimiento: guarda las dos paginas para abrirlas sin senal
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw-rendimiento.js").catch(() => {});
+})();
+</script>
+</body>
+</html>

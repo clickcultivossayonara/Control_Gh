@@ -1,8 +1,8 @@
-// Service worker de la pagina Rendimiento: guarda la pagina y lo que necesita para abrir SIN SENAL.
+// Service worker de las paginas Rendimiento y Calidad: guarda la pagina y lo que necesita para abrir SIN SENAL.
 // Solo atiende los archivos de la lista; cualquier otra peticion (otras paginas, Supabase) pasa directo a la red.
 // Estrategia: primero la red (para tener siempre la ultima version); si no hay senal, la copia guardada.
-const CACHE = "rendimiento-v1";
-const PROPIOS = ["rendimiento.html", "logo-sayonara.png", "responsive.css", "responsive.js", "tema-claro.css"];
+const CACHE = "rendimiento-v2";
+const PROPIOS = ["rendimiento.html", "calidad.html", "logo-sayonara.png", "responsive.css", "responsive.js", "tema-claro.css"];
 const EXTERNOS = ["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"];
 
 function esPropio(url) {
