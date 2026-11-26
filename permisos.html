@@ -323,7 +323,6 @@
   .tabla-permisos thead th:nth-child(6), .tabla-permisos thead th:nth-child(7) { min-width: 96px; }
   .tabla-permisos thead th:nth-child(9), .tabla-permisos thead th:nth-child(11) { min-width: 108px; }
   .dif-mas { color: var(--critical); font-weight: 700; }
-  .dif-menos { color: var(--warn); font-weight: 700; }
   .dif-ok { color: var(--accent); font-weight: 700; }
   .nada { color: var(--ink-faint); }
   .tabla-permisos .v { min-width: 0; }
@@ -558,11 +557,11 @@ AUTH_READY.then(async function () {
     return filas.filter((f) => (!area || f.area === area) && (!q || String(f.cedula).includes(q) || String(f.nombre).toLowerCase().includes(q)) && (!conEstado || !estadoSel || f.estado === estadoSel));
   }
 
+  // positivo = estuvo fuera mas de lo permitido (rojo); cero o negativo = no se paso del permiso (verde)
   function celdaDif(f) {
     if (f.diferencia == null) return '<span class="nada">—</span>';
-    const d = Number(f.diferencia), tol = 0.25;
-    if (Math.abs(d) <= tol) return `<span class="dif-ok">${d > 0 ? '+' : ''}${h2(d)} h</span>`;
-    return d > 0 ? `<span class="dif-mas">+${h2(d)} h</span>` : `<span class="dif-menos">${h2(d)} h</span>`;
+    const d = Number(f.diferencia);
+    return d > 0 ? `<span class="dif-mas">+${h2(d)} h</span>` : `<span class="dif-ok">${h2(d)} h</span>`;
   }
 
   function pintar() {
