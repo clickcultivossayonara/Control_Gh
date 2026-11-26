@@ -294,7 +294,12 @@
   .perm-desc + .perm-desc { margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--line); }
   .badge.cod { background: var(--paper); border: 1px solid var(--line-strong); color: var(--ink); font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; margin: 1px 3px 1px 0; }
 
-  table.tabla-permisos { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 1160px; font-size: 14px; }
+  .marca { display: flex; gap: 8px; justify-content: space-between; font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; line-height: 1.55; }
+  .marca i { font-style: normal; font-weight: 600; color: var(--ink-soft); }
+  .marca.sal i { color: var(--warn); }
+  .marca.ent i { color: var(--accent); }
+  .nota-marca { display: block; font-size: 11.5px; color: var(--warn); white-space: normal; line-height: 1.25; }
+  table.tabla-permisos { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 1300px; font-size: 14px; }
   .wrap { max-width: 1760px; padding-left: 14px; padding-right: 14px; }
   .table-scroll { max-height: calc(100vh - 250px); min-height: 420px; }
   .tabla-permisos thead th { position: sticky; top: 0; z-index: 2; background: var(--ink); color: var(--paper); text-align: left; padding: 12px 8px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; line-height: 1.25; vertical-align: bottom; }
@@ -312,10 +317,11 @@
   .tabla-permisos thead th:nth-child(1) { min-width: 92px; }
   .tabla-permisos thead th:nth-child(2) { min-width: 210px; }
   .tabla-permisos thead th:nth-child(3) { min-width: 170px; }
-  .tabla-permisos thead th:nth-child(9) { min-width: 150px; }
-  .tabla-permisos thead th:nth-child(4), .tabla-permisos thead th:nth-child(7) { min-width: 84px; }
-  .tabla-permisos thead th:nth-child(5), .tabla-permisos thead th:nth-child(6) { min-width: 96px; }
-  .tabla-permisos thead th:nth-child(8), .tabla-permisos thead th:nth-child(10) { min-width: 108px; }
+  .tabla-permisos thead th:nth-child(5) { min-width: 138px; }
+  .tabla-permisos thead th:nth-child(10) { min-width: 150px; }
+  .tabla-permisos thead th:nth-child(4), .tabla-permisos thead th:nth-child(8) { min-width: 84px; }
+  .tabla-permisos thead th:nth-child(6), .tabla-permisos thead th:nth-child(7) { min-width: 96px; }
+  .tabla-permisos thead th:nth-child(9), .tabla-permisos thead th:nth-child(11) { min-width: 108px; }
   .dif-mas { color: var(--critical); font-weight: 700; }
   .dif-menos { color: var(--warn); font-weight: 700; }
   .dif-ok { color: var(--accent); font-weight: 700; }
@@ -422,7 +428,8 @@
 
   <p class="ayuda">Compara las <b>horas del permiso cargado</b> (PCM, PCE, PCJ, PR, HL u OPNR) con el <b>tiempo que la persona estuvo fuera</b> según el biométrico: la salida por el permiso y el reingreso.
     Se acepta una diferencia de hasta 15 minutos. Si se excede, o si salió y volvió sin permiso cargado, y ese día no hay otra novedad, el tiempo de más (o todo el tiempo fuera) se descuenta con una <b>DOR automática</b>;
-    al cargar el permiso la DOR se recalcula sola y desaparece si el tiempo coincide.</p>
+    al cargar el permiso la DOR se recalcula sola y desaparece si el tiempo coincide.
+    Si al volver quedó marcada una <b>Salida</b> en vez de una Entrada, el reingreso se reconoce solo cuando ese día hay permiso cargado.</p>
 
   <div class="filters">
     <div class="field"><label for="f-desde">Desde</label><input type="date" id="f-desde"></div>
@@ -443,6 +450,7 @@
         <th>Persona</th>
         <th>Permiso cargado</th>
         <th class="der">Horas del permiso</th>
+        <th>Marcaciones del día</th>
         <th>Salida por permiso</th>
         <th>Reingreso</th>
         <th class="der">Tiempo fuera</th>
@@ -492,7 +500,7 @@ AUTH_READY.then(async function () {
     'Coincide': 'El tiempo fuera coincide con las horas del permiso (±15 min).',
     'Excedió el permiso': 'Estuvo fuera más tiempo del que dura el permiso.',
     'Menos de lo asignado': 'Estuvo fuera menos tiempo del que dura el permiso.',
-    'Sin pausa marcada': 'Hay permiso cargado, pero el biométrico no muestra salida y reingreso (se necesitan las 4 marcaciones).',
+    'Sin pausa marcada': 'Hay permiso cargado, pero no se reconoce salida y reingreso (se necesitan las 4 marcaciones). Revise las marcaciones del día.',
     'Pausa sin permiso': 'Salió y volvió, pero ese día no hay permiso cargado: todo el tiempo fuera queda como DOR automática hasta que se cargue el permiso.',
     'Sin marcación ese día': 'Hay permiso cargado, pero no hay marcaciones ese día.'
   };
@@ -505,6 +513,18 @@ AUTH_READY.then(async function () {
   function diaSemana(iso) { const [y, m, d] = iso.split('-').map(Number); return DIAS[new Date(y, m - 1, d).getDay()]; }
   function fmtHora(naive) { return naive ? new Date(naive).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', hour12: true }) : null; }
   const h2 = (v) => Number(v).toFixed(2);
+  // marcaciones del dia tal como quedaron en el equipo (columna marcas_dia de la vista: [{h:'HH:MM', t:'ENTRADA'|'SALIDA', s:sede}])
+  const hora12 = (hm) => fmtHora(`2000-01-01T${hm}:00`);
+  const nombreTipo = (t) => (t === 'ENTRADA' ? 'Entrada' : 'Salida');
+  const celdaMarcas = (f) => ((f.marcas_dia || []).length
+    ? f.marcas_dia.map((m) => `<span class="marca ${m.t === 'ENTRADA' ? 'ent' : 'sal'}" title="Equipo ${esc(m.s)}"><span>${hora12(m.h)}</span><i>${nombreTipo(m.t)}</i></span>`).join('')
+    : '<span class="nada">—</span>');
+  // reingreso reconocido aunque el equipo lo registro como Salida
+  const reingresoComoSalida = (f) => {
+    if (!f.pausa_hasta) return false;
+    const hm = String(f.pausa_hasta).slice(11, 16), del = (f.marcas_dia || []).filter((m) => m.h === hm);
+    return del.length > 0 && del.every((m) => m.t === 'SALIDA');
+  };
   // descripcion de la novedad (viene de la vista); si la vista aun no la trae, se muestra el codigo
   const listaPermisos = (f) => (f.permisos_descripcion ? f.permisos_descripcion.split('|') : (f.permisos ? f.permisos.split(',') : [])).map((x) => x.trim()).filter(Boolean);
 
@@ -555,20 +575,21 @@ AUTH_READY.then(async function () {
     $('tbody').innerHTML = lista.length ? lista.map((f) => {
       const cods = listaPermisos(f).length ? listaPermisos(f).map((d) => `<div class="perm-desc">${esc(d)}</div>`).join('') : '<span class="nada">—</span>';
       const sal = f.pausa_desde ? fmtHora(f.pausa_desde) : '<span class="nada">—</span>';
-      const rei = f.pausa_hasta ? fmtHora(f.pausa_hasta) : '<span class="nada">—</span>';
+      const rei = f.pausa_hasta ? fmtHora(f.pausa_hasta) + (reingresoComoSalida(f) ? '<span class="nota-marca">marcado como Salida</span>' : '') : '<span class="nada">—</span>';
       const td = (cls, inner) => `<td class="${cls}"><div class="v">${inner}</div></td>`;
       return `<tr>` +
         td('fecha', `${fmtFecha(f.fecha)}<small>${diaSemana(f.fecha)}</small>`) +
         td('persona', `<b>${esc(f.nombre)}</b><small>${f.cedula} · ${esc(f.area)}</small>`) +
         td('', cods) +
         td('horas der', Number(f.horas_asignadas) ? `${h2(f.horas_asignadas)}<small>h</small>` : '<span class="nada">—</span>') +
+        td('marcas', celdaMarcas(f)) +
         td('salida', sal) +
         td('salida', rei) +
         td('horas der', f.horas_fuera == null ? '<span class="nada">—</span>' : `${h2(f.horas_fuera)}<small>h</small>`) +
         td('horas der', celdaDif(f)) +
         td('', `<span class="badge ${CLASE[f.estado] || ''}" title="${esc(AYUDA_ESTADO[f.estado] || '')}">${esc(f.estado)}</span>`) +
         td('horas der', Number(f.horas_dor) ? `<b>${h2(f.horas_dor)}</b><small>h</small>` : '<span class="nada">—</span>') + '</tr>';
-    }).join('') : `<tr><td colspan="10"><div class="empty-state">Sin permisos ni pausas en este rango con estos filtros.</div></td></tr>`;
+    }).join('') : `<tr><td colspan="11"><div class="empty-state">Sin permisos ni pausas en este rango con estos filtros.</div></td></tr>`;
   }
 
   $('resumen').addEventListener('click', (e) => { const b = e.target.closest('button[data-e]'); if (b) { estadoSel = b.dataset.e === estadoSel ? '' : b.dataset.e; pintar(); } });
@@ -579,9 +600,10 @@ AUTH_READY.then(async function () {
   $('btn-excel').addEventListener('click', () => {
     const ws = XLSX.utils.json_to_sheet(filtradas(true).map((f) => ({
       'Fecha': f.fecha, 'Cédula': f.cedula, 'Nombre': f.nombre, 'Área': f.area, 'Permiso cargado': listaPermisos(f).join(', '), 'Horas del permiso': Number(f.horas_asignadas),
+      'Marcaciones del día': (f.marcas_dia || []).map((m) => `${m.h} ${nombreTipo(m.t)}`).join(' | '),
       'Salida por permiso': fmtHora(f.pausa_desde) || '', 'Reingreso': fmtHora(f.pausa_hasta) || '', 'Tiempo fuera (h)': f.horas_fuera != null ? Number(f.horas_fuera) : '',
       'Diferencia (h)': f.diferencia != null ? Number(f.diferencia) : '', 'Estado': f.estado, 'DOR por exceso (h)': Number(f.horas_dor) || '' })));
-    ws['!cols'] = [{ wch: 11 }, { wch: 12 }, { wch: 34 }, { wch: 24 }, { wch: 15 }, { wch: 12 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 22 }, { wch: 14 }];
+    ws['!cols'] = [{ wch: 11 }, { wch: 12 }, { wch: 34 }, { wch: 24 }, { wch: 15 }, { wch: 12 }, { wch: 48 }, { wch: 14 },{ wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 22 }, { wch: 14 }];
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Permisos'); XLSX.writeFile(wb, `permisos_${$('f-desde').value}_${$('f-hasta').value}.xlsx`);
   });
 
