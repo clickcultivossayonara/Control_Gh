@@ -613,12 +613,28 @@ AUTH_READY.then(async function () {
       <td class="num">${he}</td>
       <td class="num">${ht}</td>
       <td class="num">${dt}</td>
-      <td class="col-nov" title="${r.codigo_descripcion || ""}">${r.codigo_descripcion || "—"}</td>
+      <td class="col-nov" title="${r.codigo_descripcion || ""}">${r.codigo_descripcion || "—"}${r.area_destino ? `<small style="display:block;white-space:normal;font-weight:600;color:var(--accent)">Prestado a: ${r.area_destino.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]))}</small>` : ""}</td>
       <td class="num">${hn}</td>
     </tr>`;
   }
 
   const RANGO_MAX_DIAS = 60;
+
+  // Prestamos en domingos y festivos (PRFEST): agrega a cada fila el area a la que se presto la persona.
+  async function agregarAreaDestino(filas) {
+    const prestamos = filas.filter((r) => r.codigo_novedad === "PRFEST");
+    if (!prestamos.length) return filas;
+    const fechas = prestamos.map((r) => r.fecha).sort(), mapa = {};
+    for (let off = 0; ; off += 1000) {
+      const resp = await fetch(`${SUPABASE_URL}/rest/v1/prestamos_festivos?select=cedula,fecha,area_destino&fecha=gte.${fechas[0]}&fecha=lte.${fechas[fechas.length - 1]}&order=id_nomina&limit=1000&offset=${off}`, { headers: authHeaders() });
+      if (!resp.ok) throw new Error("No se pudo leer el área de los préstamos (HTTP " + resp.status + ")");
+      const lote = await resp.json();
+      lote.forEach((p) => { mapa[`${p.cedula}|${p.fecha}`] = p.area_destino; });
+      if (lote.length < 1000) break;
+    }
+    prestamos.forEach((r) => { r.area_destino = mapa[`${r.cedula}|${r.fecha}`] || ""; });
+    return filas;
+  }
 
   function rangoDemasiadoAmplio() {
     if (!elDesde.value || !elHasta.value) return false;
@@ -670,6 +686,8 @@ AUTH_READY.then(async function () {
       if (!resp.ok) throw new Error(filas.message || `HTTP ${resp.status}`);
       const rango = resp.headers.get("content-range");
       const total = rango && rango.includes("/") ? Number(rango.split("/")[1]) : filas.length;
+
+      try { await agregarAreaDestino(filas); } catch { /* la consulta sale sin el area destino */ }
 
       if (filas.length === 0) {
         elBody.innerHTML = `<tr><td colspan="10"><div class="empty-state">Sin registros para estos filtros.</div></td></tr>`;
@@ -736,6 +754,8 @@ AUTH_READY.then(async function () {
         offset += tamanoPagina;
       }
 
+      await agregarAreaDestino(filas);   // en el Excel no puede faltar: si falla, se avisa y no se genera
+
       const filasExcel = filas.map(r => ({
         "Fecha": r.fecha,
         "Semana": r.semana ?? "",
@@ -747,10 +767,11 @@ AUTH_READY.then(async function () {
         "Diferencia": r.diferencia_tiempo != null ? Number(r.diferencia_tiempo) : "",
         "Novedad": r.codigo_descripcion || "",
         "Horas Novedad": r.horas_novedad != null ? Number(r.horas_novedad) : "",
+        "Área destino (préstamo)": r.area_destino || "",
       }));
 
       const ws = XLSX.utils.json_to_sheet(filasExcel);
-      ws["!cols"] = [{ wch: 12 }, { wch: 8 }, { wch: 12 }, { wch: 32 }, { wch: 20 }, { wch: 14 }, { wch: 14 }, { wch: 11 }, { wch: 24 }, { wch: 12 }];
+      ws["!cols"] = [{ wch: 12 }, { wch: 8 }, { wch: 12 }, { wch: 32 }, { wch: 20 }, { wch: 14 }, { wch: 14 }, { wch: 11 }, { wch: 24 }, { wch: 12 }, { wch: 28 }];
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Nomina");
 

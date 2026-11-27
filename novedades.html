@@ -573,8 +573,13 @@
           <label for="n-hora">Hora (cantidad) <span class="req">*</span></label>
           <input type="number" id="n-hora" step="0.01" min="0" required>
         </div>
+        <div class="field" id="n-area-destino-campo" hidden>
+          <label for="n-area-destino">Área a la que se prestó <span class="req">*</span></label>
+          <select id="n-area-destino"></select>
+        </div>
       </div>
       <p class="card-hint" id="hint-hora-extra" hidden style="margin: 6px 0 16px;"></p>
+      <p class="card-hint" id="hint-prestamo" hidden style="margin: 6px 0 16px;">Solo domingos y festivos. Registra a qué área se prestó la persona y cuántas horas trabajó allí. <b>No reemplaza</b> las horas dominicales o festivas: cárguelas aparte con su concepto habitual (HF, HEF…). No va al cargador de Softland.</p>
       <div class="card-hint" id="aviso-habilitadas" hidden style="margin: 0 0 16px; padding: 8px 12px; border: 1px solid var(--warn-soft); background: var(--warn-soft); border-radius: 8px; color: var(--ink);"></div>
       <div class="card-hint" id="hint-jornada" hidden style="margin: 0 0 16px; padding: 8px 12px; border: 1px solid var(--accent-soft-line); background: var(--accent-soft); border-radius: 8px; color: var(--ink);"></div>
       <p class="card-hint" id="hint-horas-sistema" hidden style="margin: 6px 0 16px;">Las horas de cada día las asigna el sistema según las horas esperadas de ese día de la semana (Configuraciones), por eso no se escriben.</p>
@@ -1381,6 +1386,23 @@ AUTH_READY.then(async function () {
 
   // Fecha inicio/fin (rango de varios dias) solo para tipo Ausencia/Vacaciones;
   // los demas tipos usan el campo de fecha unica de siempre.
+  // PRFEST (prestamo en domingo o festivo): pide el area donde la persona trabajo; no reemplaza las horas festivas ni va a Softland.
+  const CODIGO_PRESTAMO = "PRFEST";
+  const selDestino = document.getElementById("n-area-destino");
+  function llenarAreasDestino() {
+    const elegida = selDestino.value, origen = document.getElementById("n-area").value;
+    selDestino.innerHTML = '<option value="">Selecciona el área…</option>' +
+      TODAS_LAS_AREAS.filter((a) => a !== origen).map((a) => `<option value="${escaparAtributo(a)}">${escaparTexto(a)}</option>`).join("");
+    selDestino.value = elegida !== origen ? elegida : "";
+  }
+  function actualizarCampoDestino() {
+    const es = (codigosPorValor[selCodigo.value] || {}).codigo === CODIGO_PRESTAMO;
+    document.getElementById("n-area-destino-campo").hidden = !es;
+    document.getElementById("hint-prestamo").hidden = !es;
+    selDestino.required = es;
+    if (es) llenarAreasDestino(); else selDestino.value = "";
+  }
+
   function actualizarCamposFechaRango() {
     const cod = codigosPorValor[selCodigo.value];
     const usaRango = usaRangoFecha(cod);
@@ -1968,11 +1990,13 @@ AUTH_READY.then(async function () {
     inCodigoNovedad.value = c ? c.codigo : "";
     inDescripcion.value = c ? c.descripcion : "";
     actualizarCamposFechaRango();
+    actualizarCampoDestino();
     actualizarLimitesHoraExtra();
     await verificarGatePresupuesto();
   });
 
   selArea.addEventListener("change", async () => {
+    actualizarCampoDestino();
     await cargarColaboradores();
     await verificarGatePresupuesto();
   });
@@ -2030,6 +2054,17 @@ AUTH_READY.then(async function () {
       msgNovedad.textContent = `La fecha ${motivoLimite(minimaGeneral)}.`;
       msgNovedad.className = "form-msg error";
       return;
+    }
+
+    const esPrestamo = cod.codigo === CODIGO_PRESTAMO;
+    if (esPrestamo) {
+      await festivosListos;
+      let problema = "";
+      if (!selDestino.value) problema = "Selecciona el área a la que se prestó la persona.";
+      else if (!esFestivoODomingo(inFecha.value)) problema = `"${cod.codigo_descripcion}" solo se puede cargar en domingos o festivos; el ${inFecha.value} no lo es.`;
+      else if (cedulasSeleccionadas.some((c) => (empleadosPorCedula[c] || {}).area === selDestino.value)) problema = "El área a la que se presta debe ser distinta al área habitual del colaborador.";
+      else if (!(Number(inHora.value) > 0 && Number(inHora.value) <= 24)) problema = "Las horas del préstamo deben ser mayores que 0 y no pasar de 24.";
+      if (problema) { msgNovedad.textContent = problema + " No se guardó nada."; msgNovedad.className = "form-msg error"; return; }
     }
 
     // Conceptos que deben coincidir con el dia y con el registro biometrico de cada colaborador
@@ -2202,7 +2237,9 @@ AUTH_READY.then(async function () {
     try {
       const yaCargadas = (await novedadesYaCargadas(cedulasSeleccionadas, fechas))
         .filter((r) => !omitidos.has(`${r.cedula}|${String(r.fecha_novedad).slice(0, 10)}`))
-        .filter((r) => !(CODIGOS_INCAPACIDAD.includes(cod.codigo) && r.codigo_novedad === "VAC"));   // la incapacidad o licencia reemplaza vacaciones
+        .filter((r) => !(CODIGOS_INCAPACIDAD.includes(cod.codigo) && r.codigo_novedad === "VAC"))   // la incapacidad o licencia reemplaza vacaciones
+        .filter((r) => !(esPrestamo && CODIGOS_TRABAJADOS.includes(r.codigo_novedad)))            // el prestamo acompaña a las horas trabajadas
+        .filter((r) => !(!esPrestamo && r.codigo_novedad === CODIGO_PRESTAMO));
       if (yaCargadas.length > 0) {
         btnNovedad.disabled = false;
         msgNovedad.textContent = "";
@@ -2252,6 +2289,7 @@ AUTH_READY.then(async function () {
           hora: horasSistema ? horasDelDia(emp, fecha, cod) : Number(inHora.value),
           fecha_creacion: ahoraNaive(),
           origen: "app",   // cargada desde este modulo (cuenta como horas festivas asignadas)
+          ...(esPrestamo ? { area_destino: selDestino.value } : {}),
         });
       });
     });
@@ -2285,6 +2323,7 @@ AUTH_READY.then(async function () {
       inFechaInicio.value = "";
       inFechaFinal.value = "";
       actualizarCamposFechaRango();
+      actualizarCampoDestino();
       actualizarLimitesHoraExtra();
       msColaborador.seleccion.clear();
       await cargarColaboradores();
@@ -2669,6 +2708,16 @@ AUTH_READY.then(async function () {
         return `<td style="color:var(--ink-faint)">${txt}</td>`;
       };
 
+      // Prestamos (PRFEST): area a la que se presto la persona
+      const destinos = {};
+      const idsPrestamo = filas.filter((f) => f.codigo_novedad === CODIGO_PRESTAMO).map((f) => f.id_nomina);
+      for (let i = 0; i < idsPrestamo.length; i += 100) {
+        try {
+          const rp = await fetch(`${SUPABASE_URL}/rest/v1/prestamos_festivos?select=id_nomina,area_destino&id_nomina=in.(${idsPrestamo.slice(i, i + 100).map((x) => `"${x}"`).join(",")})`, { headers: authHeaders() });
+          if (rp.ok) (await rp.json()).forEach((r) => { destinos[r.id_nomina] = r.area_destino; });
+        } catch { /* si falla, la lista sale sin el area destino */ }
+      }
+
       if (filas.length === 0) {
         lnTbody.innerHTML = `<tr><td colspan="${colspanLn}"><div class="empty-state">Sin novedades para estos filtros.</div></td></tr>`;
       } else {
@@ -2681,7 +2730,7 @@ AUTH_READY.then(async function () {
           <td class="cedula">${f.cedula ?? "—"}</td>
           <td class="nombre" title="${escaparAtributo(f.nombre_colaborador)}">${f.nombre_colaborador || "—"}</td>
           <td title="${escaparAtributo(f.area)}">${f.area || "—"}</td>
-          <td title="${escaparAtributo(f.codigo_descripcion)}">${f.codigo_descripcion || "—"}</td>
+          <td title="${escaparAtributo(f.codigo_descripcion)}">${f.codigo_descripcion || "—"}${destinos[f.id_nomina] ? `<small style="display:block;white-space:normal;font-weight:600;color:var(--accent)">Prestado a: ${escaparTexto(destinos[f.id_nomina])}</small>` : ""}</td>
           <td class="num">${f.hora ?? "—"}</td>
           ${celdaRegistro(f)}
           <td class="col-acciones">${novedadEditable(f) ? `<button type="button" class="clear-btn btn-editar-nov" data-id="${f.id_nomina}">Editar</button>` : ""}${novedadEliminable(f) ? `<button type="button" class="clear-btn btn-eliminar-nov" data-id="${f.id_nomina}">Eliminar</button>` : ""}</td>
