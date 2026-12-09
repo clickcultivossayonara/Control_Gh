@@ -291,6 +291,7 @@
   .badge.excedio { background: var(--critical-soft); color: var(--critical); }
   .badge.menos, .badge.sinpausa, .badge.sinpermiso, .badge.sinmarca { background: var(--warn-soft); color: var(--warn); }
   .perm-desc { font-size: 13px; font-weight: 500; line-height: 1.3; }
+  .perm-desc .perm-h { display: block; margin-top: 1px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink-soft, inherit); }
   .perm-desc + .perm-desc { margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--line); }
   .badge.cod { background: var(--paper); border: 1px solid var(--line-strong); color: var(--ink); font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; margin: 1px 3px 1px 0; }
 
@@ -527,6 +528,13 @@ AUTH_READY.then(async function () {
   // descripcion de la novedad (viene de la vista); si la vista aun no la trae, se muestra el codigo
   const listaPermisos = (f) => (f.permisos_descripcion ? f.permisos_descripcion.split('|') : (f.permisos ? f.permisos.split(',') : [])).map((x) => x.trim()).filter(Boolean);
 
+  // horas de cada permiso (la vista las trae en permisos_detalle: [{d: descripcion, h: horas}]); si la vista aun no las trae, solo se ve la descripcion
+  const detallePermisos = (f) => {
+    const det = Array.isArray(f.permisos_detalle) ? f.permisos_detalle : [];
+    return det.length ? det.map((p) => ({ d: String(p.d || '').trim(), h: Number(p.h) })) : listaPermisos(f).map((d) => ({ d, h: null }));
+  };
+  const textoPermiso = (p) => p.h == null || Number.isNaN(p.h) ? p.d : `${p.d} (${h2(p.h)} h)`;
+
   { const h = fechaISO(); $('f-desde').value = `${h.slice(0, 7)}-${Number(h.slice(8)) <= 15 ? '01' : '16'}`; $('f-hasta').value = h; }
 
   let filas = [], estadoSel = '';
@@ -572,7 +580,8 @@ AUTH_READY.then(async function () {
     const lista = filtradas(true);
     $('conteo').textContent = `${lista.length} resultado${lista.length === 1 ? '' : 's'}`;
     $('tbody').innerHTML = lista.length ? lista.map((f) => {
-      const cods = listaPermisos(f).length ? listaPermisos(f).map((d) => `<div class="perm-desc">${esc(d)}</div>`).join('') : '<span class="nada">—</span>';
+      const dets = detallePermisos(f);
+      const cods = dets.length ? dets.map((p) => `<div class="perm-desc">${esc(p.d)}${p.h == null || Number.isNaN(p.h) ? '' : `<span class="perm-h">${h2(p.h)} h</span>`}</div>`).join('') : '<span class="nada">—</span>';
       const sal = f.pausa_desde ? fmtHora(f.pausa_desde) : '<span class="nada">—</span>';
       const rei = f.pausa_hasta ? fmtHora(f.pausa_hasta) + (reingresoComoSalida(f) ? '<span class="nota-marca">marcado como Salida</span>' : '') : '<span class="nada">—</span>';
       const td = (cls, inner) => `<td class="${cls}"><div class="v">${inner}</div></td>`;
@@ -598,7 +607,7 @@ AUTH_READY.then(async function () {
   $('btn-actualizar').addEventListener('click', cargar);
   $('btn-excel').addEventListener('click', () => {
     const ws = XLSX.utils.json_to_sheet(filtradas(true).map((f) => ({
-      'Fecha': f.fecha, 'Cédula': f.cedula, 'Nombre': f.nombre, 'Área': f.area, 'Permiso cargado': listaPermisos(f).join(', '), 'Horas del permiso': Number(f.horas_asignadas),
+      'Fecha': f.fecha, 'Cédula': f.cedula, 'Nombre': f.nombre, 'Área': f.area, 'Permiso cargado': detallePermisos(f).map(textoPermiso).join(' | '), 'Horas del permiso': Number(f.horas_asignadas),
       'Marcaciones del día': (f.marcas_dia || []).map((m) => `${m.h} ${nombreTipo(m.t)}`).join(' | '),
       'Salida por permiso': fmtHora(f.pausa_desde) || '', 'Reingreso': fmtHora(f.pausa_hasta) || '', 'Tiempo fuera (h)': f.horas_fuera != null ? Number(f.horas_fuera) : '',
       'Diferencia (h)': f.diferencia != null ? Number(f.diferencia) : '', 'Estado': f.estado, 'DOR por exceso (h)': Number(f.horas_dor) || '' })));
