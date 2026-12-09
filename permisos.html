@@ -429,6 +429,7 @@
   <p class="ayuda">Compara las <b>horas del permiso cargado</b> (PCM, PCE, PCJ, PR, HL u OPNR) con el <b>tiempo que la persona estuvo fuera</b> según el biométrico: la salida por el permiso y el reingreso.
     Se acepta una diferencia de hasta 15 minutos. Si se excede, o si salió y volvió sin permiso cargado, y ese día no hay otra novedad, el tiempo de más (o todo el tiempo fuera) se descuenta con una <b>DOR automática</b>;
     al cargar el permiso la DOR se recalcula sola y desaparece si el tiempo coincide.
+    Lo mismo ocurre si la persona <b>sale por el permiso y no vuelve a marcar</b>: si las horas que faltaron en el día superan las del permiso (más de 15 minutos), el excedente se descuenta con una DOR automática.
     Si al volver quedó marcada una <b>Salida</b> en vez de una Entrada, el reingreso se reconoce solo cuando ese día hay permiso cargado.</p>
 
   <div class="filters">
@@ -494,11 +495,13 @@ AUTH_READY.then(async function () {
   backdrop.addEventListener("click", () => abrirMenuMovil(false));
 
   const SUPABASE_URL = "https://kgtwqywbowhllxqdjegi.supabase.co";
-  const ESTADOS = ['Coincide', 'Excedió el permiso', 'Menos de lo asignado', 'Sin pausa marcada', 'Pausa sin permiso', 'Sin marcación ese día'];
-  const CLASE = { 'Coincide': 'coincide', 'Excedió el permiso': 'excedio', 'Menos de lo asignado': 'menos', 'Sin pausa marcada': 'sinpausa', 'Pausa sin permiso': 'sinpermiso', 'Sin marcación ese día': 'sinmarca' };
+  const SIN_REINGRESO = 'Excedió el permiso (sin reingreso)';
+  const ESTADOS = ['Coincide', 'Excedió el permiso', SIN_REINGRESO, 'Menos de lo asignado', 'Sin pausa marcada', 'Pausa sin permiso', 'Sin marcación ese día'];
+  const CLASE = { 'Coincide': 'coincide', 'Excedió el permiso': 'excedio', [SIN_REINGRESO]: 'excedio', 'Menos de lo asignado': 'menos', 'Sin pausa marcada': 'sinpausa', 'Pausa sin permiso': 'sinpermiso', 'Sin marcación ese día': 'sinmarca' };
   const AYUDA_ESTADO = {
     'Coincide': 'El tiempo fuera coincide con las horas del permiso (±15 min).',
     'Excedió el permiso': 'Estuvo fuera más tiempo del que dura el permiso.',
+    [SIN_REINGRESO]: 'Salió por el permiso y no volvió a marcar, y las horas que faltaron en el día superan las del permiso (más de 15 min). El excedente se descuenta con una DOR automática.',
     'Menos de lo asignado': 'Estuvo fuera menos tiempo del que dura el permiso.',
     'Sin pausa marcada': 'Hay permiso cargado, pero no se reconoce salida y reingreso (se necesitan las 4 marcaciones). Revise las marcaciones del día.',
     'Pausa sin permiso': 'Salió y volvió, pero ese día no hay permiso cargado: todo el tiempo fuera queda como DOR automática hasta que se cargue el permiso.',
@@ -566,9 +569,12 @@ AUTH_READY.then(async function () {
   }
 
   // positivo = estuvo fuera mas de lo permitido (rojo); cero o negativo = no se paso del permiso (verde)
+  // sin reingreso: lo que faltó en el día (esperadas - trabajadas) en lugar del tiempo fuera, y su diferencia contra el permiso
+  const horasFuera = (f) => (f.horas_fuera != null ? Number(f.horas_fuera) : (f.estado === SIN_REINGRESO && f.horas_faltantes != null ? Number(f.horas_faltantes) : null));
+  const diferenciaPermiso = (f) => (f.diferencia != null ? Number(f.diferencia) : (f.estado === SIN_REINGRESO && f.horas_faltantes != null ? Math.round((Number(f.horas_faltantes) - Number(f.horas_asignadas)) * 100) / 100 : null));
   function celdaDif(f) {
-    if (f.diferencia == null) return '<span class="nada">—</span>';
-    const d = Number(f.diferencia);
+    const d = diferenciaPermiso(f);
+    if (d == null) return '<span class="nada">—</span>';
     return d > 0 ? `<span class="dif-mas">+${h2(d)} h</span>` : `<span class="dif-ok">${h2(d)} h</span>`;
   }
 
@@ -593,7 +599,7 @@ AUTH_READY.then(async function () {
         td('marcas', celdaMarcas(f)) +
         td('salida', sal) +
         td('salida', rei) +
-        td('horas der', f.horas_fuera == null ? '<span class="nada">—</span>' : `${h2(f.horas_fuera)}<small>h</small>`) +
+        td('horas der', horasFuera(f) == null ? '<span class="nada">—</span>' : `${h2(horasFuera(f))}<small>${f.horas_fuera == null ? 'h faltó' : 'h'}</small>`) +
         td('horas der', celdaDif(f)) +
         td('', `<span class="badge ${CLASE[f.estado] || ''}" title="${esc(AYUDA_ESTADO[f.estado] || '')}">${esc(f.estado)}</span>`) +
         td('horas der', Number(f.horas_dor) ? `<b>${h2(f.horas_dor)}</b><small>h</small>` : '<span class="nada">—</span>') + '</tr>';
@@ -609,8 +615,8 @@ AUTH_READY.then(async function () {
     const ws = XLSX.utils.json_to_sheet(filtradas(true).map((f) => ({
       'Fecha': f.fecha, 'Cédula': f.cedula, 'Nombre': f.nombre, 'Área': f.area, 'Permiso cargado': detallePermisos(f).map(textoPermiso).join(' | '), 'Horas del permiso': Number(f.horas_asignadas),
       'Marcaciones del día': (f.marcas_dia || []).map((m) => `${m.h} ${nombreTipo(m.t)}`).join(' | '),
-      'Salida por permiso': fmtHora(f.pausa_desde) || '', 'Reingreso': fmtHora(f.pausa_hasta) || '', 'Tiempo fuera (h)': f.horas_fuera != null ? Number(f.horas_fuera) : '',
-      'Diferencia (h)': f.diferencia != null ? Number(f.diferencia) : '', 'Estado': f.estado, 'DOR por exceso (h)': Number(f.horas_dor) || '' })));
+      'Salida por permiso': fmtHora(f.pausa_desde) || '', 'Reingreso': fmtHora(f.pausa_hasta) || '', 'Tiempo fuera (h)': horasFuera(f) != null ? horasFuera(f) : '',
+      'Diferencia (h)': diferenciaPermiso(f) != null ? diferenciaPermiso(f) : '', 'Estado': f.estado, 'DOR por exceso (h)': Number(f.horas_dor) || '' })));
     ws['!cols'] = [{ wch: 11 }, { wch: 12 }, { wch: 34 }, { wch: 24 }, { wch: 15 }, { wch: 12 }, { wch: 48 }, { wch: 14 },{ wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 22 }, { wch: 14 }];
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Permisos'); XLSX.writeFile(wb, `permisos_${$('f-desde').value}_${$('f-hasta').value}.xlsx`);
   });
