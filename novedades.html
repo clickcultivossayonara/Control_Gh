@@ -1878,6 +1878,26 @@ AUTH_READY.then(async function () {
     return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
 
+  // Dias con permiso por horas (PCM, PCE, PCJ, PR, HL u OPNR): las horas del permiso NO cuentan en contra al validar la hora extra.
+  // El permiso se paga o descuenta por su concepto y lo que se paso del permiso lo cobra la DOR por exceso, asi que no se vuelve a
+  // restar del tiempo que la persona se quedo. Si la pausa marcada supera el permiso, se omite la pausa completa (permiso + DOR).
+  // Devuelve {"cedula|fecha": horas que se omiten de la diferencia}.
+  async function horasDePermisoQueNoRestan(cedulas, fechas) {
+    const mapa = {};
+    const ord = [...fechas].sort();
+    for (let i = 0; i < cedulas.length; i += 100) {
+      const filas = await traerTodo(
+        `${SUPABASE_URL}/rest/v1/permisos_vs_biometrico?select=cedula,fecha,horas_asignadas,horas_fuera` +
+        `&cedula=in.(${cedulas.slice(i, i + 100).join(",")})&fecha=gte.${ord[0]}&fecha=lte.${ord[ord.length - 1]}`,
+        "cedula.asc,fecha.asc", "No se pudieron consultar los permisos del día");
+      filas.forEach((r) => {
+        const permiso = Number(r.horas_asignadas || 0);
+        if (permiso > 0) mapa[`${r.cedula}|${String(r.fecha).slice(0, 10)}`] = Math.max(permiso, Number(r.horas_fuera || 0));
+      });
+    }
+    return mapa;
+  }
+
   // Devuelve la lista de colaboradores que NO respaldan las horas pedidas.
   // Lanza error si no se puede consultar el biometrico (no se guarda a ciegas).
   async function colaboradoresSinHorasSuficientes(cedulas, fecha, horas, codigoReemplazado) {
@@ -1892,6 +1912,9 @@ AUTH_READY.then(async function () {
     const jorBio = await jornadasQueCubren(aVerificar, fecha);
     const bioPorCedula = {};
     aVerificar.forEach((c) => { const j = elegirJornada(jorBio[c]); if (j) bioPorCedula[c] = j; });
+
+    // permisos del dia de cada jornada (una jornada nocturna puede pertenecer al dia anterior)
+    const omitidas = await horasDePermisoQueNoRestan(aVerificar, [fecha, ...Object.values(bioPorCedula).map((j) => j._f)]);
 
     // horas extra que ya tiene cargadas ese mismo dia
     const siguiente = restarDias(fecha, -1);
@@ -1917,10 +1940,12 @@ AUTH_READY.then(async function () {
       }
       const dif = Number(bio.diferencia_tiempo);
       const previas = yaCargadas[c] || 0;
-      if (previas + horas > dif + TOLERANCIA_BIOMETRICO_H) {
+      const permiso = omitidas[`${c}|${bio._f}`] || 0;
+      if (previas + horas > dif + permiso + TOLERANCIA_BIOMETRICO_H) {
         problemas.push({
           nombre,
           detalle: `Diferencia del biométrico: ${dif.toFixed(2)} h` +
+            (permiso ? ` · sin contar ${fmtH(permiso)} de permiso quedan ${fmtH(Math.max(0, dif + permiso))}` : "") +
             (previas ? ` · ya tiene ${previas} h extra cargadas ese día` : "") +
             ` · se intenta cargar ${horas} h.`,
         });
