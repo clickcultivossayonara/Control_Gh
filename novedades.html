@@ -267,21 +267,32 @@
   @media (min-width: 901px) {
     /* Cada columna toma el ancho de su contenido y NADA se corta: las cortas (fecha, semana, dia, cedula, horas, acciones) no se parten
        y las de texto largo (colaborador, area, codigo-descripcion) usan el espacio restante bajando a la linea siguiente. */
-    table.tabla-novedades { table-layout: auto; }
+    table.tabla-novedades { table-layout: auto; min-width: 0; font-size: 12px; }
     table.tabla-novedades th, table.tabla-novedades td { overflow: visible; text-overflow: clip; }
     table.tabla-novedades th:nth-child(1), table.tabla-novedades td:nth-child(1),
     table.tabla-novedades th:nth-child(2), table.tabla-novedades td:nth-child(2),
     table.tabla-novedades th:nth-child(3), table.tabla-novedades td:nth-child(3),
     table.tabla-novedades th:nth-child(4), table.tabla-novedades td:nth-child(4),
     table.tabla-novedades th:nth-child(8), table.tabla-novedades td:nth-child(8),
-    table.tabla-novedades th:nth-child(9), table.tabla-novedades td:nth-child(9) { width: 1%; white-space: nowrap; }
-    table.tabla-novedades th:nth-child(9), table.tabla-novedades td:nth-child(9) { text-align: center; }
+    table.tabla-novedades th.col-acciones, table.tabla-novedades td.col-acciones { width: 1%; }
+    table.tabla-novedades th:nth-child(8), table.tabla-novedades td:nth-child(8) { white-space: nowrap; }
+    table.tabla-novedades th.col-acciones, table.tabla-novedades td.col-acciones { text-align: center; }
     table.tabla-novedades td:nth-child(5), table.tabla-novedades td:nth-child(6), table.tabla-novedades td:nth-child(7) {
       white-space: normal; overflow-wrap: break-word; line-height: 1.3;
     }
-    table.tabla-novedades td:nth-child(5) { min-width: 170px; }
-    table.tabla-novedades td:nth-child(6) { min-width: 130px; }
-    table.tabla-novedades td:nth-child(7) { min-width: 230px; }
+    table.tabla-novedades td:nth-child(5) { min-width: 118px; }
+    table.tabla-novedades td:nth-child(6) { min-width: 100px; }
+    table.tabla-novedades td:nth-child(7) { min-width: 132px; }
+    /* Registrado por (solo Super Admin): nombre o correo completo, en varias lineas si hace falta */
+    table.tabla-novedades td.col-registro { min-width: 120px; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
+    table.tabla-novedades th, table.tabla-novedades td { padding-left: 6px; padding-right: 6px; }
+    table.tabla-novedades thead th { white-space: normal; letter-spacing: 0.02em; overflow-wrap: normal; word-break: normal; }
+    /* Los dos botones van uno debajo del otro para no tapar columnas; en pantallas anchas, lado a lado */
+    table.tabla-novedades td.col-acciones .clear-btn { display: block; width: 100%; margin: 2px 0; padding-top: 4px; padding-bottom: 4px; }
+  }
+  @media (min-width: 1500px) {
+    table.tabla-novedades td.col-acciones { white-space: nowrap; }
+    table.tabla-novedades td.col-acciones .clear-btn { display: inline-block; width: auto; margin: 0 3px; }
   }
   thead th {
     position: sticky; top: 0; background: var(--ink); color: var(--paper); text-align: left; padding: 9px 10px;
@@ -639,7 +650,7 @@
             <th data-key="area">Área <span class="arrow">↕</span></th>
             <th data-key="codigo_descripcion">Código - Descripción <span class="arrow">↕</span></th>
             <th data-key="hora">Horas <span class="arrow">↕</span></th>
-            <th id="ln-th-registro" hidden>Registrado por</th>
+            <th id="ln-th-registro" class="col-registro" hidden>Registrado por</th>
             <th class="col-acciones">Acciones</th>
           </tr>
         </thead>
@@ -2728,9 +2739,9 @@ AUTH_READY.then(async function () {
       const celdaRegistro = (f) => {
         if (!verRegistro) return "";
         const q = quienRegistro[f.id_nomina];
-        if (q) return `<td class="nombre" title="${escaparAtributo(q.usuario_email)}">${q.usuario_nombre || q.usuario_email || "—"}</td>`;
+        if (q) return `<td class="nombre col-registro" title="${escaparAtributo(q.usuario_email)}">${q.usuario_nombre || q.usuario_email || "—"}</td>`;
         const txt = f.origen && f.origen !== "app" ? "Importación / sistema" : "Sin dato (anterior al registro)";
-        return `<td style="color:var(--ink-faint)">${txt}</td>`;
+        return `<td class="col-registro" style="color:var(--ink-faint)">${txt}</td>`;
       };
 
       // Prestamos (PRFEST): area a la que se presto la persona
